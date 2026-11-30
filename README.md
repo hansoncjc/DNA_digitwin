@@ -42,7 +42,7 @@ DNA_digitwin/
 │   └── inverse/
 │       ├── inverse-example/  # inverse.py example config (smoke tests), sbatch templates
 │       ├── inverse-targets/  # target S(q) generation for inverse campaigns
-│       ├── r6.*/, r7.1*-onestep-*/   # one config per campaign (R7.1, R7.1b-f: one-step, BO over conditions)
+│       ├── r6.*/, r7.1*-onestep-*/   # one config per campaign (R7.1, R7.1b-i: one-step, BO over conditions)
 │       └── analysis/         # pack_run.py (cluster: run summary + tar), structure_metrics.py (local: S(q) loss, q1, PTM, g(r))
 ├── parallel/             # Slurm launcher: submits 1 GPU job per dataset per BO iteration
 │   ├── __init__.py
@@ -666,7 +666,11 @@ target, whose spacing is out of the mapping's reach (r0 >= 1.894 in the box):
 `r7.1d-onestep-hs-fluid/` (λ = 1, as R6.6), `r7.1e-onestep-hs-lam0/` (λ = 0,
 as R6.8b) and `r7.1f-onestep-hs-lam2/` (λ = 2, as R6.8c). Each R7 campaign
 takes the target, the r0 and U0 ranges and the `metric_kwargs` of its R6
-counterpart. λ here is the code's `lambda_shift`; the paper writes the loss
+counterpart. The rescaled HS set (TIMELINE 4.4) is R7.1d–f with only the
+target changed, to the HS fluid at σ_HS = 2 (same φ; generation in
+`campaigns/inverse/inverse-targets/README.md`): `r7.1g-onestep-hs-s2/`
+(λ = 1), `r7.1h-onestep-hs-s2-lam0/` (λ = 0) and `r7.1i-onestep-hs-s2-lam2/`
+(λ = 2). λ here is the code's `lambda_shift`; the paper writes the loss
 as λ·spacing + (1 − λ)·M4 with λ = λ_old/(1 + λ_old), so λ_old 0, 1, 2 are
 λ 0, 1/2, 2/3 there.
 

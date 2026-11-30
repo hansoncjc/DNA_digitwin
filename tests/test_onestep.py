@@ -413,3 +413,59 @@ def test_r71d_numbers_in_the_docstring():
     assert round(lo["r0"], 3) == 1.894 and round(lo["n"], 2) == 13.98 and round(lo["m"], 2) == 6.80
     assert round(m.apply({"L_bridge": 0.0, "C_anchor": 100.0, "C_NaCl": 0.0})["r0"], 3) == 1.849
     assert cfg["search"]["L_bridge"]["bounds"][1] == pytest.approx(183.15, abs=5e-3)
+
+
+# ------- R7.1g-i: R7.1d-f on the HS fluid target rescaled to sigma_HS = 2 (TIMELINE 4.4) ------- #
+
+R7_RESCALED = {
+    # campaign: its R7.1d-f counterpart (same lambda_shift, old HS target)
+    "r7.1g-onestep-hs-s2": "r7.1d-onestep-hs-fluid",
+    "r7.1h-onestep-hs-s2-lam0": "r7.1e-onestep-hs-lam0",
+    "r7.1i-onestep-hs-s2-lam2": "r7.1f-onestep-hs-lam2",
+}
+HS_S2_DIR = REPO / "campaigns" / "inverse" / "inverse-targets" / "fluid_hs_rho0.095493_D46.42_pad2.154"
+_HS_S2_PENDING = "rescaled HS target S(q) not in yet (generated on klone, TIMELINE 4.4)"
+
+
+def _load(name):
+    return inverse.load_config(REPO / "campaigns" / "inverse" / name / "config.py")
+
+
+@pytest.mark.parametrize("name", sorted(R7_RESCALED))
+def test_r7_rescaled_runs_differ_from_their_r71d_f_run_only_in_target_and_names(name):
+    base_name = R7_RESCALED[name]
+    cfg, base = _load(name), _load(base_name)
+    assert set(cfg) == set(base)
+    for key in set(base) - {"description", "target", "out_root"}:
+        assert cfg[key] == base[key], (name, key)
+    assert cfg["out_root"] == base["out_root"].replace(base_name, name)
+    assert Path(cfg["target"]) == HS_S2_DIR / "cpu" / "target_sq.npy"
+    assert cfg.get("metric_kwargs") == base.get("metric_kwargs")
+
+
+@pytest.mark.parametrize("name", sorted(R7_RESCALED))
+def test_r7_rescaled_box_is_the_r71d_box_bitwise(name):
+    cfg, d = _load(name), _load("r7.1d-onestep-hs-fluid")
+    assert cfg["search"] == d["search"]
+
+
+def test_r7_rescaled_target_spacing_is_inside_the_box_and_the_training_range():
+    # target spacing r0 about 1.160 s (R6.9) at s = 2; L_bridge inverted from the mapping's r0 form
+    cfg = _load("r7.1g-onestep-hs-s2")
+    m = mapping.load_mapping(cfg["mapping"])
+    c, k = m.coefficients, m.constants
+    r0 = 1.160 * 2.0
+    l_bridge = (k["d_si"] * (r0 - 1.0) / c["k"] - k["fixed_linker_nm"]) / k["dsdna_rise_nm"]
+    assert round(r0, 2) == 2.32 and round(l_bridge) == 52
+    lo, hi = cfg["search"]["L_bridge"]["bounds"]
+    assert lo < l_bridge < hi and 20.0 < l_bridge < 80.0
+
+
+@pytest.mark.skipif(not (HS_S2_DIR / "meta.json").is_file(), reason=_HS_S2_PENDING)
+def test_r7_rescaled_target_is_the_recorded_sigma2_target():
+    meta = json.loads((HS_S2_DIR / "meta.json").read_text())
+    cfg = _load("r7.1g-onestep-hs-s2")
+    md5 = hashlib.md5(Path(cfg["target"]).read_bytes()).hexdigest()
+    assert md5 == meta["s_q"]["cpu"]["md5"]
+    assert meta["configuration"]["sigma_hs"] == 2.0 and meta["configuration"]["phi"] == 0.4
+    assert (meta["N"], meta["L_box"]) == (cfg["N"], 100.0)
