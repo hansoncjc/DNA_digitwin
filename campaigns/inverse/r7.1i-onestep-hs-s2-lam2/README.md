@@ -9,7 +9,7 @@ as the R6 targets.
 
 The rescaled HS set (author, 2026-11-29): R7.1g (λ_old 1), R7.1h (0), R7.1i (2),
 the counterparts of R7.1d, R7.1e, R7.1f. Rule: R7.1f's config
-(`../r7.1f-onestep-hs-lam2/config.py`) with only the target and the GPU partition (`gpu-l40`) changed; description and
+(`../r7.1f-onestep-hs-lam2/config.py`) with only the target and the GPU job settings (`ckpt-g2`, as R6.5) changed; description and
 out_root follow the name. Settings and sources: `config.py` docstring. The
 two-step route is not rerun on this target (author, 2026-11-29).
 
@@ -27,7 +27,7 @@ writes the loss as λ·spacing + (1 − λ)·M4 and converts once,
 | Box | as R7.1d: `mapping.physics_condition_box` on the R6.6 ranges r0 [1, 3.5], U0 [0.5, 8], salt 0–40 mM, L_bridge ≥ 5 bp: L_bridge 5–183.15 bp (r0 1.894–3.5), C_anchor 41.57–170.52, C_NaCl 0–40 mM |
 | Initial point | (80 bp, 100, 20 mM), as R7.1 |
 | BO | batch 10, `max_evals` 100, `bo_seed` 0; simulation seed 42 |
-| GPU jobs | `gpu-l40` (author, 2026-11-29; R7.1d–f ran on `gpu-a40`), 4 h, 10G, `max_job_retries` 2, `max_wait` 6 h |
+| GPU jobs | `ckpt-g2` with R6.5's settings (author, 2026-11-29: gpu-l40 has only 4 GPUs; R7.1d–f ran on `gpu-a40` 4 h): 5 h, 10G, `max_job_retries` 2, `max_wait` 8 h. ckpt-g2 nodes are of several kinds; the target CPU S(q) is from a gpu-l40 node (AMD EPYC 9534) |
 | Master | `inverse_parallel.sbatch`: `cpu-g2`, 80 h, `--signal=B:TERM@120` |
 | out_root | `/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/r7/r7.1i-onestep-hs-s2-lam2/Optimization_Results` |
 | Pinned copy | `DNA_digitwin_r7ghi`, one copy shared by R7.1g, R7.1h and R7.1i (author, 2026-11-29; C33 asks one per campaign; the three run one commit) |
@@ -108,5 +108,5 @@ As R7.1 (README there): the `--check` lines at the top of the master log,
 `[bo] <batch>: k/10 successful; N/100 in total` after each batch,
 `loss_components.txt` growing by 10 rows per batch, and `inverse_summary.txt`
 with `conditions: ...` at the end. R7.1d–f took 11–12 h each for 100
-evaluations on `gpu-a40` (2026-11-24/25); L40 timing not measured for
-these runs (R5.1 ran on L40).
+evaluations on `gpu-a40` (2026-11-24/25); R6.5 (FCC, same batch size) took
+14.3 h on `ckpt-g2`.

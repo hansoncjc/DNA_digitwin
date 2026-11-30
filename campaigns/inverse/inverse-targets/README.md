@@ -50,8 +50,7 @@ sbatch -p gpu-l40 --export=ALL,HS_REPO=$HS_REPO \
   "$HS_REPO/campaigns/inverse/inverse-targets/hs_fluid/run_hs_fluid_target.sh" 0.400 2
 ```
 
-The job (gpu-l40 by `-p`, as the R7.1g–i runs; the script's default stays
-gpu-a40; 2 h limit; the σ_HS = 1 job 40218830 took 16 min on an A40 for the same
+The job (gpu-l40 by `-p`; the script's default stays gpu-a40; 2 h limit; the σ_HS = 1 job 40218830 took 16 min on an A40 for the same
 11 600 001 steps) writes `HS_N17576_phi0.4000_sHS2.000.gsd`, its `_seed.txt`
 and `hs/rho0.095493/D46.42/pad2.154/fluid_droplets.gsd` (its own
 `target_sq.npy` uses trim (3, −3) and is not the target). Log lines to check:
@@ -59,8 +58,9 @@ and `hs/rho0.095493/D46.42/pad2.154/fluid_droplets.gsd` (its own
 steps 100000/3000000/8500000, image period 531250, seed …`; `phi = 0.40000,
 rho* = 0.095493`; `D = 46.4159 sigma (realized …)`; `wrote 16 droplets`.
 
-Then the target S(q), as for the R6 targets but on a gpu-l40 node, the node type
-of the R7.1g–i GPU jobs, whose CPU computes the simulated S(q)
+Then the target S(q), as for the R6 targets but on a gpu-l40 node (planned as
+the node type of the R7.1g–i GPU jobs; those then moved to ckpt-g2, whose
+nodes are of several kinds, as for R6.5)
 (`salloc -A zeelab -p gpu-l40 -G 1 -c 20 --mem 20G -t 1:00:00`):
 
 ```bash

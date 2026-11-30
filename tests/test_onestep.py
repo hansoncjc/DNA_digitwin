@@ -431,16 +431,16 @@ def _load(name):
 
 
 @pytest.mark.parametrize("name", sorted(R7_RESCALED))
-def test_r7_rescaled_runs_differ_from_their_r71d_f_run_only_in_target_partition_and_names(name):
+def test_r7_rescaled_runs_differ_from_their_r71d_f_run_only_in_target_gpu_jobs_and_names(name):
     base_name = R7_RESCALED[name]
     cfg, base = _load(name), _load(base_name)
     assert set(cfg) == set(base)
     for key in set(base) - {"description", "target", "out_root", "parallel_cfg"}:
         assert cfg[key] == base[key], (name, key)
     assert cfg["out_root"] == base["out_root"].replace(base_name, name)
-    # GPU jobs on gpu-l40 (author, 2026-11-29); the target CPU S(q) comes from the same node type
-    assert cfg["parallel_cfg"] == dict(base["parallel_cfg"], partition="gpu-l40")
-    assert base["parallel_cfg"]["partition"] == "gpu-a40"
+    # GPU jobs on ckpt-g2 with R6.5's settings (author, 2026-11-29: gpu-l40 has only 4 GPUs)
+    assert cfg["parallel_cfg"] == _load("r6.5-fcc0.05")["parallel_cfg"]
+    assert cfg["parallel_cfg"]["partition"] == "ckpt-g2" and base["parallel_cfg"]["partition"] == "gpu-a40"
     assert Path(cfg["target"]) == HS_S2_DIR / "cpu" / "target_sq.npy"
     assert cfg.get("metric_kwargs") == base.get("metric_kwargs")
 
