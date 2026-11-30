@@ -59,8 +59,8 @@ steps 100000/3000000/8500000, image period 531250, seed …`; `phi = 0.40000,
 rho* = 0.095493`; `D = 46.4159 sigma (realized …)`; `wrote 16 droplets`.
 
 Then the target S(q), as for the R6 targets but on a gpu-l40 node (planned as
-the node type of the R7.1g–i GPU jobs; those then moved to ckpt-g2, whose
-nodes are of several kinds, as for R6.5)
+the node type of the R7.1g–i GPU jobs; those then moved to ckpt-all, whose
+nodes are of several kinds, as ckpt-g2 for R6.5)
 (`salloc -A zeelab -p gpu-l40 -G 1 -c 20 --mem 20G -t 1:00:00`):
 
 ```bash

@@ -13,7 +13,7 @@ needed, r0 >= 1.894 in the box). The two-step route is not rerun on this
 target (author, 2026-11-29).
 
 Rule: each of them is its R7.1d-f counterpart (r7.1d-onestep-hs-fluid/config.py)
-with only the target and the GPU job settings (ckpt-g2, as R6.5) changed;
+with only the target and the GPU job settings (R6.5's, on ckpt-all) changed;
 description and out_root follow the name.
 Everything else as R7.1d: BO over x = (L_bridge, C_anchor, C_NaCl) through
 the R3.2 eval-56 mapping file, R6 forward model, shift_rmse; box
@@ -21,11 +21,13 @@ mapping.physics_condition_box on the R6.6 ranges (r0 [1, 3.5], U0 [0.5, 8]),
 salt 0-40 mM, L_bridge >= 5 bp: L_bridge 5-183.15 bp (r0 1.894-3.5),
 C_anchor 41.57-170.52; initial point (80 bp, 100, 20 mM); batch BO 10 x 10
 (max_evals 100), bo_seed 0, simulation seed 42; S(q) on CPU both sides.
-GPU jobs on ckpt-g2 with R6.5's settings (5 h, max_wait 8 h; author,
-2026-11-29: gpu-l40 has only 4 GPUs; R7.1d-f ran on gpu-a40 4 h): the GPU
-job settings are the one thing besides the target that differs from R7.1d-f.
-The target CPU S(q) was computed on a gpu-l40 node (AMD EPYC 9534, g3090);
-ckpt-g2 nodes are of several kinds and CPU S(q) depends on the CPU model
+GPU jobs with R6.5's settings (5 h, max_wait 8 h) on ckpt-all (author,
+2026-11-30: the first submission on ckpt-g2, masters 43630145-47 of
+2026-11-29, stayed pending overnight and was cancelled; gpu-l40 has only 4
+GPUs; R7.1d-f ran on gpu-a40 4 h): the GPU job settings are the one thing
+besides the target that differs from R7.1d-f. The target CPU S(q) was
+computed on a gpu-l40 node (AMD EPYC 9534, g3090); ckpt-all nodes are of
+several kinds and CPU S(q) depends on the CPU model
 (inverse-targets/README.md), as for R6.5.
 
 Reach: the target spacing needs r0 about 1.160 x 2 = 2.32 (R6.9: q1 ratio x
@@ -61,7 +63,7 @@ CONFIG = {
     "description": "R7.1g one-step: BO over (L_bridge, C_anchor, C_NaCl) through the R3.2 "
                    "eval-56 mapping; HS fluid phi=0.4 rescaled to sigma_HS=2 (CPU S(q)); salt 0-40 mM, "
                    "box = image inside the R6.6 r0 and U0 ranges, L_bridge >= 5 bp "
-                   "(r0 >= 1.894); batch BO 10 x 10 on ckpt-g2",
+                   "(r0 >= 1.894); batch BO 10 x 10 on ckpt-all",
 
     # md5 ef0cc1e8ae199ea987ea75f112426f9f (cpu/cpu_info.json, meta.json s_q.cpu), q1 0.013641
     "target": str(TARGETS / "fluid_hs_rho0.095493_D46.42_pad2.154" / "cpu" / "target_sq.npy"),
@@ -86,10 +88,10 @@ CONFIG = {
 
     "mc_dfm_root": "/gscratch/zeelab/hanson/codes/DNA_lipid_silica/MC-DFM",
 
-    # As R6.5 (ckpt-g2, one job per evaluation, 5 h limit; author 2026-11-29).
+    # As R6.5 but on ckpt-all (one job per evaluation, 5 h limit; author 2026-11-30).
     "parallel": True,
     "parallel_cfg": {
-        "partition": "ckpt-g2",
+        "partition": "ckpt-all",
         "account": "zeelab",
         "mem": "10G",
         "time": "05:00:00",

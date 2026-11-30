@@ -102,5 +102,5 @@
     }
   },
   "shift_rmse_cpu_vs_gpu": 0.0001120987939399111,
-  "notes": "Same configuration, two S(q): gpu/ (L40; script a40_targets.py with --require-gpu L40, file name kept) and cpu/ (AMD EPYC 9534 on the gpu-l40 node g3090; the R6 targets used Xeon Gold 6230R). The R7.1g-i GPU jobs run on ckpt-g2 (several node kinds; the simulated S(q) is computed on the job node's CPU), as R6.5. R7.1g-i use cpu/. Expected spacing: r0 about 1.160 x 2 = 2.32 (R6.9), L_bridge about 52 bp under the R3.2 eval-56 mapping."
+  "notes": "Same configuration, two S(q): gpu/ (L40; script a40_targets.py with --require-gpu L40, file name kept) and cpu/ (AMD EPYC 9534 on the gpu-l40 node g3090; the R6 targets used Xeon Gold 6230R). The R7.1g-i GPU jobs run on ckpt-all (several node kinds; the simulated S(q) is computed on the job node's CPU), as R6.5. R7.1g-i use cpu/. Expected spacing: r0 about 1.160 x 2 = 2.32 (R6.9), L_bridge about 52 bp under the R3.2 eval-56 mapping."
 }
