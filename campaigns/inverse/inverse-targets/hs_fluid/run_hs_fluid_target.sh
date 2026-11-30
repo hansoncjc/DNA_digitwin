@@ -82,7 +82,7 @@ TRAJ=$(python3 "${HS_DIR}/hs_fluid_settings.py" traj "${PHI}" "${SIGMA_HS}")
 echo "=================================================="
 echo "STAGE 1: STARTING HS_fluid.py"
 echo "=================================================="
-python3 "${HS_DIR}/HS_fluid.py" "${PHI}" --sigma-hs "${SIGMA_HS}"
+python3 "${HS_DIR}/HS_fluid.py" "${PHI}" "${SIGMA_HS}"
 EXIT_CODE=$?
 
 if [ $EXIT_CODE -ne 0 ]; then

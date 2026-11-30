@@ -25,7 +25,10 @@ displacement draws, σ_disp kept at 0.10 σ).
 `hs_fluid/` holds the scripts that made the R6.6 fluid (klone copy of
 2026-09-16: `HS_fluid.py` md5 `86600955…`, `run_fluid_target.py` `e680f533…`,
 `run_hs_fluid_target.sh` `5bfd68d3…`, taken from `~/Desktop/HS_fluid_core/` on
-2026-11-29), with one option added: `--sigma-hs` (contact diameter, default 1).
+2026-11-29), with one argument added: the contact diameter σ_HS (default 1),
+positional in `HS_fluid.py` (`HS_fluid.py PHI [SIGMA_HS]`: HOOMD v2's
+`context.initialize()` parses `sys.argv` with optparse and stops on unknown
+options) and `--sigma-hs` in `run_fluid_target.py` (no HOOMD there).
 Rule (author, 2026-11-29): lengths × σ_HS, times and dt × σ_HS²
 (`hs_fluid/hs_fluid_settings.py`): σ_HS = 2 keeps φ, φ_eff = 0.379 and every
 step count. σ_HS = 1 gives the original settings (`tests/test_hs_fluid_target.py`),

@@ -3,7 +3,7 @@
 TIMELINE task 4.4 (advisor meeting 2026-11-26; author 2026-11-29). The R6.6 HS
 fluid target needs r0 ≈ 1.16, out of the eval-56 mapping's reach (r0 ≥ 1.894;
 R7.1d–f). The target is regenerated on klone at the same φ = 0.4 with contact
-diameter σ_HS = 2σ (s = 2): `../inverse-targets/hs_fluid/` with `--sigma-hs 2`
+diameter σ_HS = 2σ (s = 2): `../inverse-targets/hs_fluid/` with σ_HS = 2
 (lengths × s, times and dt × s²), S(q) by `cpu_targets.py` and `a40_targets.py`
 as the R6 targets.
 

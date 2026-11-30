@@ -8,7 +8,10 @@ import argparse
 # as HOOMD/HS.py; only N and the sampling schedule differ. Runs on klone (HOOMD v2).
 #
 # Length unit here is sigma, the silica core diameter. No lipid shell. Pass phi
-# on the command line, and optionally --sigma-hs (contact diameter, default 1).
+# on the command line, and optionally sigma_HS after it (contact diameter, default 1).
+# Both are positional: hoomd.context.initialize() parses sys.argv with optparse
+# and stops on any option it does not know (an option --sigma-hs failed on klone,
+# 2026-11-29); positional arguments pass through it.
 # Every setting comes from hs_fluid_settings.stage1: lengths scale with sigma_HS,
 # times and dt with sigma_HS**2 (TIMELINE 4.4, 2026-11-29); sigma_HS = 1 gives
 # the original constants (N 17576, dt 1e-4, t_rand 10, t_eq 300, t_samp 850,
@@ -21,7 +24,7 @@ import hs_fluid_settings
 # Get the volume fraction (and the contact diameter) from the command line
 parser = argparse.ArgumentParser()
 parser.add_argument('phi', type=float)
-parser.add_argument('--sigma-hs', type=float, default=1.0)
+parser.add_argument('sigma_hs', type=float, nargs='?', default=1.0)
 args = parser.parse_args()
 phi = args.phi
 S = hs_fluid_settings.stage1(phi, args.sigma_hs)

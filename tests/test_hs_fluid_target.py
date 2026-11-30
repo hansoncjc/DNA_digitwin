@@ -96,3 +96,16 @@ def test_traj_name_cli_matches_the_job_script():
                                     capture_output=True, text=True, check=True).stdout.strip()
     assert run("0.400") == run("0.400", "1") == "HS_N17576_phi0.4000.gsd"    # printf '%.4f' as before
     assert run("0.400", "2") == "HS_N17576_phi0.4000_sHS2.000.gsd"
+
+
+def test_hs_fluid_py_takes_only_positional_arguments():
+    # hoomd.context.initialize() parses sys.argv with optparse and exits on any option it
+    # does not know ("no such option: --sigma-hs", klone 2026-11-29), so the HOOMD script
+    # takes phi and sigma_HS positionally; the job script passes them that way.
+    import ast
+    tree = ast.parse((HS_DIR / "HS_fluid.py").read_text())
+    names = [n.args[0].value for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
+    assert names == ["phi", "sigma_hs"]
+    sh = (HS_DIR / "run_hs_fluid_target.sh").read_text()
+    assert 'HS_fluid.py" "${PHI}" "${SIGMA_HS}"' in sh and "HS_fluid.py\" \"${PHI}\" --" not in sh
