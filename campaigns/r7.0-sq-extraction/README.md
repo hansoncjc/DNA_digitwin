@@ -4,6 +4,9 @@ First step of the measured-curve metric work (2026-11-05): check the inputs of
 the I(q) -> S(q) extraction before changing the metric. Nothing in the BO path
 changes here; `sq_extraction.py` writes a second S(q) next to the current one
 so the two can be compared. Tests: `tests/test_r70_sq_extraction.py`.
+A bilingual (English / 中文) report of the whole study, with figures, is in
+[`report/REPORT.md`](report/REPORT.md); `report/make_figures.py` regenerates
+its figures.
 
 ## Run
 
