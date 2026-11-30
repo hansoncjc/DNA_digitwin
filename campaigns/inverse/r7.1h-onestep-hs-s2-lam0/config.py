@@ -13,20 +13,24 @@ needed, r0 >= 1.894 in the box). The two-step route is not rerun on this
 target (author, 2026-11-29).
 
 Rule: each of them is its R7.1d-f counterpart (r7.1e-onestep-hs-lam0/config.py)
-with only the target changed; description and out_root follow the name.
+with only the target and the GPU partition (gpu-l40) changed; description
+and out_root follow the name.
 Everything else as R7.1e: BO over x = (L_bridge, C_anchor, C_NaCl) through
 the R3.2 eval-56 mapping file, R6 forward model, shift_rmse; box
 mapping.physics_condition_box on the R6.6 ranges (r0 [1, 3.5], U0 [0.5, 8]),
 salt 0-40 mM, L_bridge >= 5 bp: L_bridge 5-183.15 bp (r0 1.894-3.5),
 C_anchor 41.57-170.52; initial point (80 bp, 100, 20 mM); batch BO 10 x 10
-(max_evals 100), bo_seed 0, simulation seed 42; GPU jobs on gpu-a40, 4 h
-each; S(q) on CPU both sides.
+(max_evals 100), bo_seed 0, simulation seed 42; S(q) on CPU both sides.
+GPU jobs on gpu-l40, 4 h each (author, 2026-11-29; R7.1d-f ran on
+gpu-a40): the partition is the one setting besides the target that differs
+from R7.1d-f. The target CPU S(q) is computed on a gpu-l40 node too, since
+CPU S(q) depends on the CPU model (inverse-targets/README.md).
 
 Reach: the target spacing needs r0 about 1.160 x 2 = 2.32 (R6.9: q1 ratio x
 r0 = 1.160 near R6.6 eval 67; 1.12-1.19 at the 5 bp floor in R7.1d), i.e.
 L_bridge about 52 bp, inside the box and inside the R3.2 training range
-20-80 bp; q1 of the target about 0.0272 / 2 = 0.0136 A^-1 (estimate until the
-klone S(q) is in; meta.json has the value).
+20-80 bp. Target q1 0.013641 A^-1 (R6.6: 0.027176), md5 ef0cc1e8ae199ea987ea75f112426f9f;
+generated 2026-11-29 (job 43628945, inverse-targets/fluid_hs_rho0.095493_D46.42_pad2.154/meta.json).
 
 Submission: README.md next to this file.
 """
@@ -55,9 +59,9 @@ CONFIG = {
     "description": "R7.1h one-step, lambda_shift = 0: BO over (L_bridge, C_anchor, C_NaCl) through the R3.2 "
                    "eval-56 mapping; HS fluid phi=0.4 rescaled to sigma_HS=2 (CPU S(q)); salt 0-40 mM, "
                    "box = image inside the R6.6 r0 and U0 ranges, L_bridge >= 5 bp "
-                   "(r0 >= 1.894); batch BO 10 x 10 on gpu-a40",
+                   "(r0 >= 1.894); batch BO 10 x 10 on gpu-l40",
 
-    # md5: meta.json s_q.cpu.md5 (cluster CPU S(q), filled in when the klone S(q) is in)
+    # md5 ef0cc1e8ae199ea987ea75f112426f9f (cpu/cpu_info.json, meta.json s_q.cpu), q1 0.013641
     "target": str(TARGETS / "fluid_hs_rho0.095493_D46.42_pad2.154" / "cpu" / "target_sq.npy"),
     "N": 5000,                         # meta.json, as R6.6
     "density": 0.005,
@@ -81,10 +85,10 @@ CONFIG = {
 
     "mc_dfm_root": "/gscratch/zeelab/hanson/codes/DNA_lipid_silica/MC-DFM",
 
-    # As R7.1 (one gpu-a40 job per evaluation, 4 h limit).
+    # As R7.1 but on gpu-l40 (one job per evaluation, 4 h limit; author 2026-11-29).
     "parallel": True,
     "parallel_cfg": {
-        "partition": "gpu-a40",
+        "partition": "gpu-l40",
         "account": "zeelab",
         "mem": "10G",
         "time": "04:00:00",

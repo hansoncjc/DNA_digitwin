@@ -1,0 +1,32 @@
+{
+  "host": "g3090",
+  "device": "cpu",
+  "cpu_model": "AMD EPYC 9534 64-Core Processor",
+  "machine": "x86_64",
+  "torch_threads": 20,
+  "OMP_NUM_THREADS": null,
+  "python": "3.9.20",
+  "torch": "2.7.1+cu118",
+  "numpy": "2.0.2",
+  "saxsfft_version": "0.3.1",
+  "saxsfft_path": "/mmfs1/gscratch/zeelab/hanson/codes/DNA_lipid_silica/saxs-fft",
+  "saxsfft_commit": "53aa855abdc11e58b5dcbfbdf12f353ad1e87cab",
+  "target": "fluid_hs_rho0.095493_D46.42_pad2.154",
+  "input_gsd": "/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/04_fluid/target/HS_fluid_core_s2/in/fluid_hs_rho0.095493_D46.42_pad2.154/fluid_droplets.gsd",
+  "input_gsd_md5": "8b7639d94683425d601d884cd18a275f",
+  "frames": "all",
+  "step": 1,
+  "N_grid": 600,
+  "trim": [
+    6,
+    -6
+  ],
+  "particle_diameter_nm": 24.6,
+  "n_points": 508,
+  "q_range": [
+    0.0016601912397019233,
+    0.13115510793645196
+  ],
+  "target_sq_npy_md5": "ef0cc1e8ae199ea987ea75f112426f9f",
+  "created": "2026-11-29T18:44:36"
+}

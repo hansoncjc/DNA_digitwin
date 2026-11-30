@@ -1,0 +1,106 @@
+{
+  "target": "fluid_hs_rho0.095493_D46.42_pad2.154",
+  "role": "R7.1g-i (TIMELINE 4.4): the R6.6 HS fluid rescaled in sigma_HS at fixed phi",
+  "kind": "fluid",
+  "rho_star": 0.095493,
+  "D": 46.42,
+  "pad": 2.154,
+  "N": 5000,
+  "L_box": 100.0,
+  "rho_box": 0.005,
+  "sigma_disp": null,
+  "seed": null,
+  "configuration": {
+    "gsd": "fluid_droplets.gsd",
+    "gsd_md5": "8b7639d94683425d601d884cd18a275f",
+    "phi": 0.4,
+    "sigma_hs": 2.0,
+    "sigma_hs_nm": 49.2,
+    "n_frames": 16,
+    "D_continuum": 46.4159,
+    "D_realized": 46.4095,
+    "pad_exact": 2.1544,
+    "generation_script": {
+      "path": "campaigns/inverse/inverse-targets/hs_fluid/run_hs_fluid_target.sh (HS_fluid.py 0.400 2; run_fluid_target.py --phi 0.400 --sigma-hs 2)",
+      "commit": "cf13640ebc4b24e814daa2e5cf668905b58ae491",
+      "rule": "lengths x sigma_HS, times and dt x sigma_HS^2 (hs_fluid_settings.py): dt 4e-4, t_rand/t_eq/t_samp 40/1200/3400, steps 100000/3000000/8500000, image period 531250; N 17576, phi_eff 0.379 as at sigma_HS = 1",
+      "job": "43628945 (klone gpu-l40, g3116, NVIDIA L40, 2026-11-29 18:20-18:30, 9 min 57 s)",
+      "brownian_seed": 23702,
+      "brownian_seed_note": "wall-clock microsecond, as for the R6.6 target; saved in HS_N17576_phi0.4000_sHS2.000_seed.txt"
+    },
+    "source_gsd": "/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/04_fluid/target/HS_fluid_core_s2/HS_N17576_phi0.4000_sHS2.000.gsd (Desktop copy ~/Desktop/HS_fluid_core_s2/)",
+    "stage2_output": "/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/04_fluid/target/HS_fluid_core_s2/hs/rho0.095493/D46.42/pad2.154/ (its own target_sq uses trim (3, -3); not used)",
+    "rescaled_from": {
+      "target": "fluid_hs_rho0.763944_D23.21_pad4.309",
+      "gsd_md5": "ac861dc66b0dc58eeb63675967e2d3ac",
+      "note": "same phi and protocol, new Brownian realization; not a scaled copy of its GSD"
+    }
+  },
+  "q_unit": "A^-1",
+  "n_points": 508,
+  "s_q_common": {
+    "N_grid": 600,
+    "trim": [
+      6,
+      -6
+    ],
+    "particle_diameter_nm": 24.6,
+    "frames": "all",
+    "step": 1,
+    "saxsfft_version": "0.3.1",
+    "saxsfft_commit": "53aa855abdc11e58b5dcbfbdf12f353ad1e87cab",
+    "torch": "2.7.1+cu118"
+  },
+  "s_q": {
+    "gpu": {
+      "file": "gpu/target_sq.npy",
+      "md5": "fbff7159e386db2cff29d703386a2289",
+      "device": "cuda",
+      "hardware": "NVIDIA L40 (g3090)",
+      "script": "a40_targets.py --require-gpu L40",
+      "created": "2026-11-29T18:46:41",
+      "q_range": [
+        0.0016601912397019233,
+        0.13115510793645196
+      ],
+      "checks_shift_rmse_defaults": {
+        "n_points": 508,
+        "q_min": 0.0016601912397019233,
+        "q_max": 0.13115510793645196,
+        "n_grid_est": 600.444279957211,
+        "q1": 0.01364054600224885,
+        "s_max_minus_1": 0.7804106953944481,
+        "n_peaks_found": 1,
+        "dispersed": false,
+        "band_points": 59,
+        "self_loss": 0.0
+      }
+    },
+    "cpu": {
+      "file": "cpu/target_sq.npy",
+      "md5": "ef0cc1e8ae199ea987ea75f112426f9f",
+      "device": "cpu",
+      "hardware": "AMD EPYC 9534 64-Core Processor (g3090, 20 threads)",
+      "script": "cpu_targets.py",
+      "created": "2026-11-29T18:44:36",
+      "q_range": [
+        0.0016601912397019233,
+        0.13115510793645196
+      ],
+      "checks_shift_rmse_defaults": {
+        "n_points": 508,
+        "q_min": 0.0016601912397019233,
+        "q_max": 0.13115510793645196,
+        "n_grid_est": 600.444279957211,
+        "q1": 0.013640922195530395,
+        "s_max_minus_1": 0.7804590104750839,
+        "n_peaks_found": 1,
+        "dispersed": false,
+        "band_points": 59,
+        "self_loss": 0.0
+      }
+    }
+  },
+  "shift_rmse_cpu_vs_gpu": 0.0001120987939399111,
+  "notes": "Same configuration, two S(q): gpu/ (L40; script a40_targets.py with --require-gpu L40, file name kept) and cpu/ (AMD EPYC 9534 on the gpu-l40 node g3090, the node type of the R7.1g-i GPU jobs, whose CPU computes the simulated S(q); the R6 targets used Xeon Gold 6230R). R7.1g-i use cpu/. Expected spacing: r0 about 1.160 x 2 = 2.32 (R6.9), L_bridge about 52 bp under the R3.2 eval-56 mapping."
+}

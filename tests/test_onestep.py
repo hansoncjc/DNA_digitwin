@@ -424,7 +424,6 @@ R7_RESCALED = {
     "r7.1i-onestep-hs-s2-lam2": "r7.1f-onestep-hs-lam2",
 }
 HS_S2_DIR = REPO / "campaigns" / "inverse" / "inverse-targets" / "fluid_hs_rho0.095493_D46.42_pad2.154"
-_HS_S2_PENDING = "rescaled HS target S(q) not in yet (generated on klone, TIMELINE 4.4)"
 
 
 def _load(name):
@@ -432,13 +431,16 @@ def _load(name):
 
 
 @pytest.mark.parametrize("name", sorted(R7_RESCALED))
-def test_r7_rescaled_runs_differ_from_their_r71d_f_run_only_in_target_and_names(name):
+def test_r7_rescaled_runs_differ_from_their_r71d_f_run_only_in_target_partition_and_names(name):
     base_name = R7_RESCALED[name]
     cfg, base = _load(name), _load(base_name)
     assert set(cfg) == set(base)
-    for key in set(base) - {"description", "target", "out_root"}:
+    for key in set(base) - {"description", "target", "out_root", "parallel_cfg"}:
         assert cfg[key] == base[key], (name, key)
     assert cfg["out_root"] == base["out_root"].replace(base_name, name)
+    # GPU jobs on gpu-l40 (author, 2026-11-29); the target CPU S(q) comes from the same node type
+    assert cfg["parallel_cfg"] == dict(base["parallel_cfg"], partition="gpu-l40")
+    assert base["parallel_cfg"]["partition"] == "gpu-a40"
     assert Path(cfg["target"]) == HS_S2_DIR / "cpu" / "target_sq.npy"
     assert cfg.get("metric_kwargs") == base.get("metric_kwargs")
 
@@ -461,11 +463,16 @@ def test_r7_rescaled_target_spacing_is_inside_the_box_and_the_training_range():
     assert lo < l_bridge < hi and 20.0 < l_bridge < 80.0
 
 
-@pytest.mark.skipif(not (HS_S2_DIR / "meta.json").is_file(), reason=_HS_S2_PENDING)
 def test_r7_rescaled_target_is_the_recorded_sigma2_target():
+    # klone job 43628945 (2026-11-29), CPU S(q) on the gpu-l40 node g3090
     meta = json.loads((HS_S2_DIR / "meta.json").read_text())
     cfg = _load("r7.1g-onestep-hs-s2")
     md5 = hashlib.md5(Path(cfg["target"]).read_bytes()).hexdigest()
-    assert md5 == meta["s_q"]["cpu"]["md5"]
+    assert md5 == meta["s_q"]["cpu"]["md5"] == "ef0cc1e8ae199ea987ea75f112426f9f"
+    gsd_md5 = hashlib.md5((HS_S2_DIR / "fluid_droplets.gsd").read_bytes()).hexdigest()
+    assert gsd_md5 == meta["configuration"]["gsd_md5"] == "8b7639d94683425d601d884cd18a275f"
+    chk = meta["s_q"]["cpu"]["checks_shift_rmse_defaults"]
+    assert not chk["dispersed"] and chk["n_peaks_found"] == 1 and chk["self_loss"] == 0.0
+    assert chk["q1"] == pytest.approx(0.027176 / 2, rel=0.01)    # q1 halves with sigma_HS = 2
     assert meta["configuration"]["sigma_hs"] == 2.0 and meta["configuration"]["phi"] == 0.4
     assert (meta["N"], meta["L_box"]) == (cfg["N"], 100.0)

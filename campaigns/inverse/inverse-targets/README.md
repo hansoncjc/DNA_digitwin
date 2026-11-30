@@ -13,7 +13,7 @@ start of a run.
 | `fcc_rho0.10_D45.7_pad2.2/` | R6.4 | FCC crystallite, ρ* = 0.10, D = 45.7 σ | 5017 | 100.54 | 0.01289 |
 | `fcc_rho0.05_D57.6_pad1.738/` | R6.5 | FCC crystallite, ρ* = 0.05, D = 57.6 σ | 5017 | 100.11 | 0.01022 |
 | `fluid_hs_rho0.763944_D23.21_pad4.309/` | R6.6 | Hard-sphere fluid droplets, φ = 0.4, 16 frames | 5000 | 100.0 | 0.02717 |
-| `fluid_hs_rho0.095493_D46.42_pad2.154/` | R7.1g–i | Hard-sphere fluid droplets, φ = 0.4, σ_HS = 2σ, 16 frames (2026-11-29, klone; see below) | 5000 | 100.0 | in `meta.json` (≈ 0.0136 expected) |
+| `fluid_hs_rho0.095493_D46.42_pad2.154/` | R7.1g–i | Hard-sphere fluid droplets, φ = 0.4, σ_HS = 2σ, 16 frames (2026-11-29, klone; see below) | 5000 | 100.0 | 0.01364 |
 
 FCC crystallites: spherical cut of a bulk lattice, i.i.d. Gaussian
 displacements σ_disp = 0.10 σ, seed 0, one realization. The ρ* = 0.05
@@ -46,11 +46,12 @@ HS_REPO=/gscratch/zeelab/hanson/codes/DNA_lipid_silica/DNA_digitwin
 HS_RUN=/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/04_fluid/target/HS_fluid_core_s2
 mkdir -p "$HS_RUN" && cd "$HS_RUN"
 git -C "$HS_REPO" status --short --untracked-files=no      # must print nothing
-sbatch --export=ALL,HS_REPO=$HS_REPO \
+sbatch -p gpu-l40 --export=ALL,HS_REPO=$HS_REPO \
   "$HS_REPO/campaigns/inverse/inverse-targets/hs_fluid/run_hs_fluid_target.sh" 0.400 2
 ```
 
-The job (gpu-a40, 2 h limit; the σ_HS = 1 job 40218830 took 16 min for the same
+The job (gpu-l40 by `-p`, as the R7.1g–i runs; the script's default stays
+gpu-a40; 2 h limit; the σ_HS = 1 job 40218830 took 16 min on an A40 for the same
 11 600 001 steps) writes `HS_N17576_phi0.4000_sHS2.000.gsd`, its `_seed.txt`
 and `hs/rho0.095493/D46.42/pad2.154/fluid_droplets.gsd` (its own
 `target_sq.npy` uses trim (3, −3) and is not the target). Log lines to check:
@@ -58,8 +59,9 @@ and `hs/rho0.095493/D46.42/pad2.154/fluid_droplets.gsd` (its own
 steps 100000/3000000/8500000, image period 531250, seed …`; `phi = 0.40000,
 rho* = 0.095493`; `D = 46.4159 sigma (realized …)`; `wrote 16 droplets`.
 
-Then the target S(q), as for the R6 targets, on a gpu-a40 node
-(`salloc -A zeelab -p gpu-a40 -G 1 -c 20 --mem 20G -t 1:00:00`):
+Then the target S(q), as for the R6 targets but on a gpu-l40 node, the node type
+of the R7.1g–i GPU jobs, whose CPU computes the simulated S(q)
+(`salloc -A zeelab -p gpu-l40 -G 1 -c 20 --mem 20G -t 1:00:00`):
 
 ```bash
 module load cuda/11.8.0
@@ -72,8 +74,11 @@ mkdir -p "$HS_RUN/in/$T"
 cp "$HS_RUN/hs/rho0.095493/D46.42/pad2.154/fluid_droplets.gsd" "$HS_RUN/in/$T/"
 TS=$HS_REPO/campaigns/inverse/inverse-targets
 python -u "$TS/cpu_targets.py" "$HS_RUN/in" "$HS_RUN/out_cpu"
-python -u "$TS/a40_targets.py" "$HS_RUN/in" "$HS_RUN/out_gpu"
+python -u "$TS/a40_targets.py" "$HS_RUN/in" "$HS_RUN/out_gpu" --require-gpu L40
 ```
+
+Done 2026-11-29: job 43628945 (g3116, L40, 9 min 57 s, seed 23702), S(q) on g3090;
+checks and provenance in `fluid_hs_rho0.095493_D46.42_pad2.154/meta.json`.
 
 Download `$HS_RUN` without the 17576-particle trajectory if size matters
 (keep `in/`, `out_cpu/`, `out_gpu/`, the job log, `*_seed.txt`). Locally the
@@ -104,6 +109,7 @@ exactly on a shell boundary are assigned, which changes a few bins:
 | FCC ρ* = 0.10 | 7.7e-4 |
 | FCC ρ* = 0.05 | 1.3e-2 |
 | HS fluid | 4.1e-4 |
+| HS fluid σ_HS = 2 (CPU: AMD EPYC 9534 on the gpu-l40 node g3090; GPU: L40) | 1.1e-4 |
 
 GPU repeats on A40 and L40 agree to ~1e-14. CPU results also depend on the CPU
 model: another cluster node gave `shift_rmse` 1.7e-3 against this CPU version

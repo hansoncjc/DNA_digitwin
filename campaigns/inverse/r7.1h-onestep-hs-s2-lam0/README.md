@@ -9,7 +9,7 @@ as the R6 targets.
 
 The rescaled HS set (author, 2026-11-29): R7.1g (λ_old 1), R7.1h (0), R7.1i (2),
 the counterparts of R7.1d, R7.1e, R7.1f. Rule: R7.1e's config
-(`../r7.1e-onestep-hs-lam0/config.py`) with only the target changed; description and
+(`../r7.1e-onestep-hs-lam0/config.py`) with only the target and the GPU partition (`gpu-l40`) changed; description and
 out_root follow the name. Settings and sources: `config.py` docstring. The
 two-step route is not rerun on this target (author, 2026-11-29).
 
@@ -22,21 +22,21 @@ writes the loss as λ·spacing + (1 − λ)·M4 and converts once,
 
 | Setting | Value |
 |---|---|
-| Target | `inverse-targets/fluid_hs_rho0.095493_D46.42_pad2.154/cpu/target_sq.npy` (φ = 0.4, σ_HS = 2, N 5000, L_box 100σ); md5 and q1 in its `meta.json` (filled when the klone S(q) is in) |
+| Target | `inverse-targets/fluid_hs_rho0.095493_D46.42_pad2.154/cpu/target_sq.npy` (φ = 0.4, σ_HS = 2, N 5000, L_box 100σ), md5 `ef0cc1e8ae199ea987ea75f112426f9f`, q1 0.013641 Å⁻¹ (R6.6: 0.027176); `meta.json` there |
 | Loss | `shift_rmse`, `metric_kwargs` `{"lambda_shift": 0.0}` (as R7.1e) |
 | Box | as R7.1d: `mapping.physics_condition_box` on the R6.6 ranges r0 [1, 3.5], U0 [0.5, 8], salt 0–40 mM, L_bridge ≥ 5 bp: L_bridge 5–183.15 bp (r0 1.894–3.5), C_anchor 41.57–170.52, C_NaCl 0–40 mM |
 | Initial point | (80 bp, 100, 20 mM), as R7.1 |
 | BO | batch 10, `max_evals` 100, `bo_seed` 0; simulation seed 42 |
-| GPU jobs | `gpu-a40`, 4 h, 10G, `max_job_retries` 2, `max_wait` 6 h |
+| GPU jobs | `gpu-l40` (author, 2026-11-29; R7.1d–f ran on `gpu-a40`), 4 h, 10G, `max_job_retries` 2, `max_wait` 6 h |
 | Master | `inverse_parallel.sbatch`: `cpu-g2`, 80 h, `--signal=B:TERM@120` |
 | out_root | `/gscratch/zeelab/hanson/codes/DNA_lipid_silica/testing/inverse/r7/r7.1h-onestep-hs-s2-lam0/Optimization_Results` |
 | Pinned copy | `DNA_digitwin_r7ghi`, one copy shared by R7.1g, R7.1h and R7.1i (author, 2026-11-29; C33 asks one per campaign; the three run one commit) |
 
-## Before the run: the target
+## The target
 
-The target S(q) must be in the repository and committed first (steps in
-`../inverse-targets/README.md`, "HS fluid σ_HS = 2"). Until then `--check`
-fails on the missing target file.
+Generated on klone 2026-11-29 (Stage 1+2 job 43628945 on gpu-l40, S(q) on the
+gpu-l40 node g3090; steps in `../inverse-targets/README.md`, "HS fluid at
+σ_HS = 2"); provenance and checks in its `meta.json`.
 
 ## Submission (commands for the author)
 
@@ -72,10 +72,17 @@ export PYTHONPATH="$R7_REPO:$MC_DFM_ROOT:${PYTHONPATH:-}"
 python3 "$R7_REPO/inverse.py" "$R7_CFG" --check
 ```
 
-   Expected lines: the target md5 and q1 of `meta.json` (`s_q.cpu`), q1 about
-   0.0136; mapping sha256 `14ba39b6…`; the rmax line as R7.1d (same box);
-   `commit <hash>` with no "(tracked files modified)"; `--check passed`;
-   `next_eval_id: 0`. The exact lines are added here once the klone S(q) is in.
+   Expected lines (local check 2026-11-29, hoomd and Scattering_Simulator stubbed):
+
+```
+[bo] N_grid check d0: target ~600, simulation 600
+[inverse]   md5 ef0cc1e8ae199ea987ea75f112426f9f; 508 points, q 0.0016602-0.13116; first peak q1=0.013641 (S=1.78, 1 peak(s)); self-loss 0
+[inverse] rmax < L/2 on 343 grid points; worst rmax=10.767 (L/2=50.000) at {'L_bridge': 183.15..., 'C_anchor': 170.51..., 'C_NaCl': 40.0}
+[inverse]   sha256 14ba39b6d4cea0f0c13fc6c2854a8120caaf5f4daca091bd38df170bb62b2d95; physics; ...
+[inverse] commit <hash>          # no "(tracked files modified)"
+[inverse] parallel (one GPU job per evaluation); max_evals=100 ...; batch_size=10; bo_seed=0
+[inverse] --check passed; resume state: {... 'next_eval_id': 0}
+```
 
 4. Smoke test: optional. The run path is R7.1d's; only the target file differs.
    If wanted, as R7.1 step 4 with `-J inv_r7h_smoke` and
@@ -101,4 +108,5 @@ As R7.1 (README there): the `--check` lines at the top of the master log,
 `[bo] <batch>: k/10 successful; N/100 in total` after each batch,
 `loss_components.txt` growing by 10 rows per batch, and `inverse_summary.txt`
 with `conditions: ...` at the end. R7.1d–f took 11–12 h each for 100
-evaluations on `gpu-a40` (2026-11-24/25).
+evaluations on `gpu-a40` (2026-11-24/25); L40 timing not measured for
+these runs (R5.1 ran on L40).
