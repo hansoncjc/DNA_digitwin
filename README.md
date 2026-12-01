@@ -67,6 +67,8 @@ make importable on `PYTHONPATH` before training:
   `qLogExpectedImprovement` acquisition
 - `numpy`, `scipy`, `pandas`, `matplotlib`, `gsd`
 - `apdist` – optional, only needed if you choose `metric="apdist"`
+- `sasmodels`, `bumps` – optional, only needed to regenerate the measured
+  S(q) in `Experimental_Data/Huat/SAXS_data_rt_Collection/Sq_measured/`
 - [**MC-DFM**](../MC-DFM) – `Scattering_Simulator.pairwise_method` for
   the GSD → I(q) path used by `convert_to_SAXS` (`scattering_method="mcdfm"`)
 - [**saxsfft**](https://github.com/your/saxsfft) – `StructureFactor`
@@ -154,6 +156,14 @@ SAXS into a structure factor (e.g. via `saxs-fft` or an external
 fitting tool); pick `"iq"` when you want the framework to handle the
 form-factor division itself. The simulated side always produces an
 S(q), so the choice only affects how the experimental curve is read.
+
+Measured S(q) of the 22 bridged Huat room-temperature curves (sasmodels
+polydisperse sphere fitted to the no-bridge curves, c and B fitted per
+curve in q 0.033–0.12 Å⁻¹) are in
+`Experimental_Data/Huat/SAXS_data_rt_Collection/Sq_measured/`, as
+`[q, S, sigma_S]` for `datatype="sq"`. Read its `README.md` before use: keep
+the loss q range below about 0.10 Å⁻¹, and `chol_140_nacl_00_bridge_20` is
+flagged.
 
 Use `trim_tail=N` on `make_global_objective` to drop the last `N`
 points of the loaded experimental curve before comparison. The default
