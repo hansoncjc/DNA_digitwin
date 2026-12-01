@@ -106,7 +106,8 @@ def fit_joint(curves, window, radius0=128.0, pd0=0.1, rel_floor=REL_FLOOR, fixed
     result = bumps_fit(problem, method="lm", steps=500, verbose=False)
     problem.setp(result.x)
     errors = dict(zip(problem.labels(), result.dx)) if result.dx is not None else {}
-    # chi2_red computed directly: FitProblem.chisq() fails for several curves in bumps 0.9.3
+    # chi2_red from the residuals, the same value as FitProblem.chisq() in bumps >= 1.0
+    # (in bumps 0.9.3 FitProblem(list) gives a MultiFitProblem whose chisq() fails)
     resid = np.concatenate([e.residuals() for e in experiments])
     chi2_red = float(np.sum(resid ** 2) / max(resid.size - len(result.x), 1))
     return {

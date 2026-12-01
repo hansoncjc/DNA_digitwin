@@ -32,8 +32,10 @@ $$I(q) = c\,P(q)\,S(q) + B \quad\Rightarrow\quad S(q) = \frac{I(q) - B}{c\,P(q)}
 Weights: dy = sqrt(sigma² + (0.03 I)²). No empirical correction r(q).
 
 The functions follow `report/scripts/sasmodels_fit.py` of the R7.0 extraction report.
-`FitProblem.chisq()` fails in bumps 0.9.3 for several curves, so chi2_red is computed from the
-residuals.
+chi2_red is computed from the residuals. With bumps >= 1.0 this equals `FitProblem.chisq()`
+(checked: 1.3864 for the 17-curve fit). In bumps 0.9.3, `FitProblem` given a list (even of one
+curve) returns a `MultiFitProblem` whose `chisq()` raises `AttributeError`, so
+`sasmodels_fit.py` needs bumps >= 1.0, while this script runs with both.
 
 ## Use in BO
 
@@ -64,7 +66,8 @@ python measured_sq.py            # --data ..  --out .  by default
 ```
 
 Needs `numpy`, `sasmodels` and `bumps` (made with sasmodels 1.0.9, bumps 0.9.3, numpy 2.3.4;
-the versions are recorded in `fit.json`). `tests/test_measured_sq.py` checks the files against
+the versions are recorded in `fit.json`; reproduced with sasmodels 1.1.0, bumps 1.0.3 locally
+and on hyak). `tests/test_measured_sq.py` checks the files against
 the raw data and `fit.json`, and checks the extraction on synthetic curves.
 
 ## Citation
