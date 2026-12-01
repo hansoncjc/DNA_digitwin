@@ -98,8 +98,17 @@ Q = np.linspace(0.003, 0.15, 400)
 
 
 def test_form_factor_is_one_at_low_q(ms):
+    """P -> 1 as q -> 0 and follows Guinier, P ~ exp(-q^2 Rg^2 / 3) with
+    Rg^2 = (3/5) <R^8>/<R^6> for a polydisperse sphere (volume^2 weighted);
+    at q = 0.003, qR = 0.37 already, so P is about 0.97 there, not 1."""
+    q0 = np.array([1e-5, 1e-4])
+    assert ms.form_factor(q0, R, PD) == pytest.approx(np.ones(2), rel=1e-3)
+    r = R * (1 + PD * np.linspace(-3, 3, 2001))
+    w = np.exp(-0.5 * ((r - R) / (PD * R)) ** 2)
+    rg2 = 0.6 * np.sum(w * r ** 8) / np.sum(w * r ** 6)
+    q = np.array([0.002, 0.003])
+    assert ms.form_factor(q, R, PD) == pytest.approx(np.exp(-q ** 2 * rg2 / 3), rel=2e-3)
     p = ms.form_factor(Q, R, PD)
-    assert p[0] == pytest.approx(1.0, rel=0.01)
     assert np.all(np.diff(p[Q < 0.02]) < 0)
 
 
