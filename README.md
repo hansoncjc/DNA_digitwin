@@ -32,6 +32,7 @@ DNA_digitwin/
 ├── simulation.py         # run_simulation (HOOMD), mie_r0
 ├── scattering.py         # GSD → I(q)/S(q): convert_to_SAXS, convert_to_SAXS_fft, extract_exp_sq
 ├── metrics.py            # compare_saxs_curves, compare_to_exp[_saxsfft] (MSE / weighted APDist + plots)
+├── measured_scattering_processing.py  # measured S(q) -> BO targets, settings from a JSON next to the data
 ├── inverse.py            # inverse design driver: one config module per campaign
 ├── mapping.py            # mapping files: save / load a trained mapping (one JSON file)
 ├── campaigns/

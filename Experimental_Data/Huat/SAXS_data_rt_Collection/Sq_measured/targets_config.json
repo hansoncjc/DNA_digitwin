@@ -1,0 +1,38 @@
+{
+  "datatype": "sq",
+  "trim_tail": 0,
+  "metric": "shift_rmse",
+  "metric_kwargs": {
+    "intensity_scale": "none",
+    "peak_search_range": [0.006, 0.03],
+    "dispersed_delta": 0.2,
+    "dispersed_shift": 0.5
+  },
+  "compare_q_range": [0.006, 0.1],
+  "targets": [
+    {"name": "chol_020_nacl_00_bridge_20", "file": "chol_020_nacl_00_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 20.0, "C_NaCl": 0.0},
+    {"name": "chol_020_nacl_10_bridge_20", "file": "chol_020_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 20.0, "C_NaCl": 10.0},
+    {"name": "chol_060_nacl_00_bridge_20", "file": "chol_060_nacl_00_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 60.0, "C_NaCl": 0.0},
+    {"name": "chol_060_nacl_10_bridge_20", "file": "chol_060_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 60.0, "C_NaCl": 10.0},
+    {"name": "chol_060_nacl_20_bridge_20", "file": "chol_060_nacl_20_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 60.0, "C_NaCl": 20.0},
+    {"name": "chol_060_nacl_30_bridge_20", "file": "chol_060_nacl_30_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 60.0, "C_NaCl": 30.0},
+    {"name": "chol_060_nacl_40_bridge_20", "file": "chol_060_nacl_40_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 60.0, "C_NaCl": 40.0},
+    {"name": "chol_100_nacl_00_bridge_20", "file": "chol_100_nacl_00_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 100.0, "C_NaCl": 0.0},
+    {"name": "chol_100_nacl_10_bridge_20", "file": "chol_100_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 100.0, "C_NaCl": 10.0},
+    {"name": "chol_100_nacl_10_bridge_40", "file": "chol_100_nacl_10_bridge_40_sq.npy", "L_bridge": 40.0, "C_anchor": 100.0, "C_NaCl": 10.0},
+    {"name": "chol_100_nacl_10_bridge_80", "file": "chol_100_nacl_10_bridge_80_sq.npy", "L_bridge": 80.0, "C_anchor": 100.0, "C_NaCl": 10.0},
+    {"name": "chol_100_nacl_20_bridge_20", "file": "chol_100_nacl_20_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 100.0, "C_NaCl": 20.0},
+    {"name": "chol_100_nacl_30_bridge_20", "file": "chol_100_nacl_30_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 100.0, "C_NaCl": 30.0},
+    {"name": "chol_100_nacl_40_bridge_20", "file": "chol_100_nacl_40_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 100.0, "C_NaCl": 40.0},
+    {"name": "chol_140_nacl_10_bridge_20", "file": "chol_140_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 10.0},
+    {"name": "chol_140_nacl_20_bridge_20", "file": "chol_140_nacl_20_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 20.0},
+    {"name": "chol_140_nacl_30_bridge_20", "file": "chol_140_nacl_30_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 30.0},
+    {"name": "chol_140_nacl_40_bridge_20", "file": "chol_140_nacl_40_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 40.0}
+  ],
+  "excluded": {
+    "chol_140_nacl_00_bridge_20": "flagged in task 2.2 (1800 mm only, sigma/I about 37 % at q 0.05)",
+    "chol_020_nacl_20_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026",
+    "chol_020_nacl_30_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026",
+    "chol_020_nacl_40_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026"
+  }
+}
