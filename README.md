@@ -683,7 +683,8 @@ target changed, to the HS fluid at σ_HS = 2 (same φ; generation in
 (λ = 1), `r7.1h-onestep-hs-s2-lam0/` (λ = 0) and `r7.1i-onestep-hs-s2-lam2/`
 (λ = 2). λ here is the code's `lambda_shift`; the paper writes the loss
 as λ·spacing + (1 − λ)·M4 with λ = λ_old/(1 + λ_old), so λ_old 0, 1, 2 are
-λ 0, 1/2, 2/3 there.
+λ 0, 1/2, 2/3 there. `campaigns/r7.1j-hs-s2-long/` (TIMELINE 4.5) reruns the best
+evaluation of each of R7.1g–i as a fixed point at twice the length (no BO).
 
 ### `parallel=False` and `parallel=True`
 
