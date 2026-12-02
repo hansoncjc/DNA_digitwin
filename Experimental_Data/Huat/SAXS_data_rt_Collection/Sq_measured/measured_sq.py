@@ -1,6 +1,6 @@
 """Measured S(q) from SAXS I(q) for the Huat room-temperature collection.
 
-Method (R7.0 report, priorities 1 + 2, no empirical correction r(q)):
+Method (Pq debug report, priorities 1 + 2, no empirical correction r(q)):
 
 1. P(q): polydisperse sphere (sasmodels ``sphere``, Gaussian radius
    distribution, 35 points over +-3 sigma, no smearing, background 0).
@@ -13,7 +13,7 @@ Method (R7.0 report, priorities 1 + 2, no empirical correction r(q)):
 
 Weights everywhere: dy = sqrt(sigma^2 + (rel_floor * I)^2), rel_floor 0.03.
 
-Functions follow ``sasmodels_fit.py`` of the R7.0 report (sphere_iq,
+Functions follow ``sasmodels_fit.py`` of the Pq debug report (sphere_iq,
 form_factor, fit_joint, extract_sq). Citation: sasmodels
 (https://github.com/SasView/sasmodels) and bumps (https://github.com/bumps/bumps),
 as used by SasView (https://www.sasview.org).
