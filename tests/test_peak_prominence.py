@@ -3,7 +3,10 @@ measured targets, and proof that the default (None) path is unchanged.
 
 ``peak_prominence_reference.json`` holds the losses and first peaks of the
 cases below, computed with metrics.py at ``ad679c9`` (before the option
-existed). The default path must reproduce them exactly.
+existed) on the local Mac. The default path must reproduce them: flags,
+counts and None exactly, floats to a relative 1e-12. Another numpy / scipy
+build changes the last digit (hyak, 2026-12-06: relative differences of
+about 1e-16), a change of the code far more.
 """
 import json
 from pathlib import Path
@@ -40,6 +43,18 @@ def _float_or_none(v):
     return None if not np.isfinite(v) else float(v)
 
 
+def _same(got, ref):
+    """Element-wise: bool, int and None equal; floats to a relative 1e-12."""
+    assert len(got) == len(ref)
+    for g, r in zip(got, ref):
+        if isinstance(r, float) and not isinstance(g, bool):
+            if g != pytest.approx(r, rel=1e-12, abs=1e-15):
+                return False
+        elif g != r or type(g) is not type(r):
+            return False
+    return True
+
+
 # ---------------------------------------------------------------- default path unchanged
 
 def test_default_is_none_and_validated():
@@ -59,7 +74,7 @@ def test_default_path_first_peaks_match_reference(kw_name):
                                  prominence_frac=p["prominence_frac"],
                                  dispersed_delta=p["dispersed_delta"])
         got = [_float_or_none(v) for v in (pk.q1, pk.s_peak, pk.s_max, pk.baseline, pk.fwhm_points)]
-        assert got + [pk.n_peaks_found, pk.dispersed] == REFERENCE["peak"][f"{kw_name}|{name}"], name
+        assert _same(got + [pk.n_peaks_found, pk.dispersed], REFERENCE["peak"][f"{kw_name}|{name}"]), name
 
 
 @pytest.mark.parametrize("kw_name", sorted(KWARGS))
@@ -78,7 +93,7 @@ def test_default_path_losses_match_reference(kw_name):
                                                           metric_kwargs=KWARGS[kw_name])
             got = [loss, d["m4"], d["shift_term"], d["q1_tgt"], d["q1_sim"], d["dispersed_tgt"],
                    d["dispersed_sim"], float(np.sum(log_e)), float(np.sum(log_s))]
-            assert got == ref, key
+            assert _same(got, ref), key
             assert d["params"]["peak_prominence"] is None
 
 
