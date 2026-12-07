@@ -7,16 +7,18 @@ It holds everything that belongs to that data set: the list of targets with
 their conditions, the excluded curves with the reason, and the loss settings.
 This module holds only the steps, the same for every curve:
 
-1. ``target_q_lo``: lower bound of the target, the first q where the smoothed
-   S (Savitzky-Golay, 5 points, order 2, as in the first-peak detector) over
-   q <= the upper end of ``peak_search_range`` is below 1. Measured S can rise
-   above 1 at the lowest q without structure; the first peak of an aggregated
-   curve comes after its correlation hole, where S is below 1. A curve that
-   never drops below 1 there raises.
-2. ``process_target``: keep q >= that bound, then drop the points with S <= 0.
-   ``metrics`` clips them to 1e-12 before the log, so the loss would depend on
-   how close a grid point falls to them.
-3. ``write_targets``: write the processed curves and a record, ``targets.json``.
+1. ``process_target``: drop the rows with a non-finite q or S, sort by q, and
+   drop the points with S <= 0. ``metrics`` clips them to 1e-12 before the
+   log, so the loss would depend on how close a grid point falls to them.
+   Every q is kept, the low-q rise included (TIMELINE 2.6): the comparison
+   starts at the higher of the first q of the two curves, and the first peak
+   is found with the ``peak_prominence`` rule of ``metrics``, which the rise
+   does not affect.
+2. ``write_targets``: write the processed curves and a record, ``targets.json``.
+
+Until 2026-12-06 (TIMELINE 2.1) step 1 also cut each target at an automatic
+lower bound (first q where the smoothed S drops below 1), so that the low-q
+rise could not set the first peak.
 
 The BO objective and the parallel worker read whole target files
 (``exp_path``), so the steps are applied by writing new files; the measured
@@ -34,10 +36,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import savgol_filter
-
-SG_WINDOW = 5
-SG_ORDER = 2
 
 
 def load_config(path):
@@ -58,32 +56,15 @@ def _finite_sorted(arr):
     return arr[np.argsort(arr[:, 0], kind="stable")]
 
 
-def target_q_lo(curve, q_hi):
-    """First q where the smoothed S over q <= q_hi is below 1."""
-    arr = _finite_sorted(curve)
-    q, s = arr[:, 0], arr[:, 1]
-    m = q <= q_hi
-    if int(m.sum()) < SG_WINDOW:
-        raise ValueError(f"fewer than {SG_WINDOW} points at q <= {q_hi}")
-    smooth = savgol_filter(s[m], window_length=SG_WINDOW, polyorder=SG_ORDER)
-    below = np.flatnonzero(smooth < 1.0)
-    if below.size == 0:
-        raise ValueError(f"smoothed S never drops below 1 at q <= {q_hi}: no lower bound")
-    return float(q[m][below[0]])
-
-
-def process_target(curve, q_hi):
+def process_target(curve):
     """
-    Processed target, its lower bound, and the number of S <= 0 points dropped.
+    Processed target and the number of S <= 0 points dropped.
 
-    ``curve`` is [q, S] or [q, S, sigma_S]; every column is kept. The bound is
-    found on the curve before the S <= 0 points are dropped.
+    ``curve`` is [q, S] or [q, S, sigma_S]; every column is kept.
     """
     arr = _finite_sorted(curve)
-    q_lo = target_q_lo(arr, q_hi)
-    arr = arr[arr[:, 0] >= q_lo]
     positive = arr[:, 1] > 0
-    return arr[positive], q_lo, int((~positive).sum())
+    return arr[positive], int((~positive).sum())
 
 
 def _md5(path):
@@ -99,7 +80,6 @@ def write_targets(config_path, out_dir=None):
     """
     config_path = Path(config_path)
     cfg = load_config(config_path)
-    q_hi = float(cfg["metric_kwargs"]["peak_search_range"][1])
     out_dir = config_path.parent / "targets" if out_dir is None else Path(out_dir)
     if out_dir.resolve() == config_path.parent.resolve():
         raise ValueError("out_dir is the folder of the measured S(q) files")
@@ -107,17 +87,16 @@ def write_targets(config_path, out_dir=None):
     rows = []
     for t in cfg["targets"]:
         src = config_path.parent / t["file"]
-        arr, q_lo, n_dropped = process_target(np.load(src), q_hi)
+        arr, n_dropped = process_target(np.load(src))
         dst = out_dir / t["file"]
         np.save(dst, arr)
-        rows.append({**t, "q_lo": q_lo, "n_points": int(arr.shape[0]),
+        rows.append({**t, "q_first": float(arr[0, 0]), "n_points": int(arr.shape[0]),
                      "n_nonpositive_dropped": n_dropped,
                      "source_md5": _md5(src), "md5": _md5(dst)})
     record = {"made_by": Path(__file__).name,
               "config": config_path.name, "config_md5": _md5(config_path),
-              "q_lo_rule": f"first q where the Savitzky-Golay ({SG_WINDOW}, {SG_ORDER}) "
-                           f"smoothed S at q <= {q_hi} is below 1",
-              "dropped": "points with S <= 0",
+              "kept": "every q (no lower bound)",
+              "dropped": "rows with non-finite q or S; points with S <= 0",
               "targets": rows}
     (out_dir / "targets.json").write_text(json.dumps(record, indent=2) + "\n")
     return rows
@@ -129,7 +108,7 @@ def main():
     ap.add_argument("--out", type=Path, default=None, help="default: targets/ next to the JSON")
     args = ap.parse_args()
     for r in write_targets(args.config, args.out):
-        print(f"{r['name']}  q_lo {r['q_lo']:.4f}  points {r['n_points']}  "
+        print(f"{r['name']}  first q {r['q_first']:.4f}  points {r['n_points']}  "
               f"S <= 0 dropped {r['n_nonpositive_dropped']}")
 
 

@@ -291,6 +291,15 @@ def compare_saxs_curves(
 # the simulated curve is compared at its own intensity. It is for measured
 # targets, whose S(q) does not level off at 1 in the asymptote band; the
 # default "asymptote" is unchanged.
+#
+# ``peak_prominence`` (TIMELINE 2.6, 2026-12-06) is for measured targets. When
+# set, a first peak is a peak of the smoothed curve with
+# scipy.signal.find_peaks prominence >= peak_prominence (absolute, in S units),
+# and a curve with no such peak in the search window is dispersed; s_max,
+# ``dispersed_delta`` and ``prominence_frac`` are not used. Prominence measures a
+# peak against its own surrounding valleys, so a low-q rise (monotonic, no
+# peak) or a taller second peak group does not change it. The default None
+# keeps the s_max rule above, unchanged.
 
 SHIFT_RMSE_DEFAULTS = {
     "peak_search_range": (0.006, 0.12),
@@ -307,6 +316,7 @@ SHIFT_RMSE_DEFAULTS = {
     "asymptote_tail_frac": 0.75,
     "asymptote_zero_den": "fail",
     "intensity_scale": "asymptote",
+    "peak_prominence": None,
 }
 
 _SHIFT_RMSE_RANGES = ("peak_search_range", "asymptote_band")
@@ -365,6 +375,12 @@ def shift_rmse_params(metric_kwargs=None):
         "asymptote" scales the simulated curve by the asymptote band (above);
         "none" compares it unscaled (scale 1.0) and ignores the asymptote
         parameters. "asymptote".
+    peak_prominence : float or None
+        None: the s_max rule (``dispersed_delta``, ``prominence_frac``).
+        A number > 0: a first peak needs ``find_peaks`` prominence >= this
+        value on the smoothed curve; no such peak in the search window means
+        dispersed; ``dispersed_delta``, ``prominence_frac`` and ``no_peak``
+        are not used. None.
     """
     unknown = set(metric_kwargs or {}) - set(SHIFT_RMSE_DEFAULTS)
     if unknown:
@@ -389,6 +405,10 @@ def shift_rmse_params(metric_kwargs=None):
     for key in ("dispersed_delta", "dispersed_shift"):
         if p[key] < 0.0:
             raise ValueError(f"shift_rmse {key} must be >= 0")
+    if p["peak_prominence"] is not None:
+        p["peak_prominence"] = float(p["peak_prominence"])
+        if not p["peak_prominence"] > 0.0:
+            raise ValueError("shift_rmse peak_prominence must be None or > 0")
     return p
 
 
@@ -408,6 +428,7 @@ def detect_first_peak(
     search_range=SHIFT_RMSE_DEFAULTS["peak_search_range"],
     prominence_frac=SHIFT_RMSE_DEFAULTS["prominence_frac"],
     dispersed_delta=SHIFT_RMSE_DEFAULTS["dispersed_delta"],
+    peak_prominence=SHIFT_RMSE_DEFAULTS["peak_prominence"],
 ):
     """
     Lowest-q peak of a sanitized (N, 2) curve with sub-grid refinement.
@@ -420,6 +441,10 @@ def detect_first_peak(
     taken and refined by a parabola through the raw points. With no peak
     found, the smoothed maximum is used and ``n_peaks_found = 0``. Fewer than
     5 points in the window gives ``q1 = nan``.
+
+    With ``peak_prominence`` set, ``find_peaks`` runs with that absolute
+    prominence instead, the first such peak is taken and refined as above,
+    and a curve with none is dispersed; ``s_max`` is only reported.
     """
     q, s = curve[:, 0], curve[:, 1]
     mask = (q >= search_range[0]) & (q <= search_range[1])
@@ -430,11 +455,15 @@ def detect_first_peak(
     sw_smooth = savgol_filter(sw, window_length=5, polyorder=2)
     s_max = float(sw_smooth.max())
     baseline = float(sw_smooth.min())
-    if s_max - 1.0 < dispersed_delta:
-        return PeakInfo(np.nan, np.nan, s_max, baseline, np.nan, 0, True)
-
-    prominence = prominence_frac * max(s_max - baseline, 1e-12)
-    idx_peaks, _ = find_peaks(sw_smooth, prominence=prominence)
+    if peak_prominence is not None:
+        idx_peaks, _ = find_peaks(sw_smooth, prominence=peak_prominence)
+        if idx_peaks.size == 0:
+            return PeakInfo(np.nan, np.nan, s_max, baseline, np.nan, 0, True)
+    else:
+        if s_max - 1.0 < dispersed_delta:
+            return PeakInfo(np.nan, np.nan, s_max, baseline, np.nan, 0, True)
+        prominence = prominence_frac * max(s_max - baseline, 1e-12)
+        idx_peaks, _ = find_peaks(sw_smooth, prominence=prominence)
 
     if idx_peaks.size == 0:
         idx = int(np.argmax(sw_smooth))
@@ -603,6 +632,7 @@ def shift_rmse_loss(exp_data, sim_data, q_range, metric_kwargs=None):
         search_range=p["peak_search_range"],
         prominence_frac=p["prominence_frac"],
         dispersed_delta=p["dispersed_delta"],
+        peak_prominence=p["peak_prominence"],
     )
     peaks = {"tgt": detect_first_peak(exp_curve, **peak_kw),
              "sim": detect_first_peak(sim_curve, **peak_kw)}

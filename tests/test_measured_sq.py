@@ -1,5 +1,6 @@
 """Measured S(q) of the Huat room-temperature collection
-(Experimental_Data/Huat/SAXS_data_rt_Collection/Sq_measured, TIMELINE 2.2).
+(Experimental_Data/Huat/SAXS_data_rt_Collection/Sq_measured, TIMELINE 2.2;
+P(q) from the silica + DOPC reference since TIMELINE 2.5 / 2.6).
 
 The file checks need only numpy; the extraction checks need sasmodels and bumps
 and are skipped without them."""
@@ -10,10 +11,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.signal import savgol_filter
 
 COLLECTION = Path(__file__).resolve().parents[1] / "Experimental_Data" / "Huat" / "SAXS_data_rt_Collection"
 SQ_DIR = COLLECTION / "Sq_measured"
-AGGREGATED = {"chol_020_nacl_20_bridge_00", "chol_020_nacl_30_bridge_00", "chol_020_nacl_40_bridge_00"}
+REFERENCE = SQ_DIR / "reference" / "Silica_DOPC_SAXS.npy"
+REFERENCE_MD5 = "7c4720379f31d43d99200360c120c24f"   # as copied from silica_lipid_DNA
 FLAGGED = "chol_140_nacl_00_bridge_20"
 
 
@@ -41,10 +44,9 @@ def test_sample_and_reference_sets(meta):
     raw = sorted(p.stem for p in COLLECTION.glob("*.npy"))
     assert len(raw) == 42
     bridged = [n for n in raw if not n.endswith("_bridge_00")]
-    refs = [n for n in raw if n.endswith("_bridge_00") and n not in AGGREGATED]
-    assert len(bridged) == 22 and len(refs) == 17
+    assert len(bridged) == 22
     assert sorted(meta["samples"]) == bridged
-    assert sorted(meta["formfactor"]["reference"]) == refs
+    assert meta["formfactor"]["reference"]["file"] == REFERENCE.name
     assert sorted(p.name for p in SQ_DIR.glob("*_sq.npy")) == [f"{n}_sq.npy" for n in bridged]
 
 
@@ -54,8 +56,9 @@ def test_settings_in_fit_json(meta):
     assert meta["norm_window"] == [0.033, 0.12]
     assert meta["rel_floor"] == 0.03
     assert meta["columns"] == ["q (1/A)", "S", "sigma_S"]
-    assert ff["radius_A"] == pytest.approx(123.49, abs=0.01)
-    assert ff["pd"] == pytest.approx(0.1268, abs=1e-4)
+    # silica + DOPC sphere (TIMELINE 2.5): R 127.734 A, pd 0.13375
+    assert ff["radius_A"] == pytest.approx(127.73, abs=0.01)
+    assert ff["pd"] == pytest.approx(0.1338, abs=1e-4)
     flagged = [n for n, r in meta["samples"].items() if r["flag"]]
     assert flagged == [FLAGGED]
 
@@ -63,8 +66,8 @@ def test_settings_in_fit_json(meta):
 def test_inputs_unchanged(meta):
     for name, row in meta["samples"].items():
         assert _md5(COLLECTION / f"{name}.npy") == row["input_md5"], name
-    for name, row in meta["formfactor"]["reference"].items():
-        assert _md5(COLLECTION / f"{name}.npy") == row["input_md5"], name
+    ref = meta["formfactor"]["reference"]
+    assert _md5(REFERENCE) == ref["input_md5"] == REFERENCE_MD5
 
 
 def test_sq_files_match_raw(meta):
@@ -81,6 +84,23 @@ def test_sq_files_match_raw(meta):
                                    rtol=1e-9, atol=1e-12, err_msg=name)
 
 
+def test_group2_above_peak1(meta):
+    """Smoothed maximum in q 0.02-0.0335 above that in 0.006-0.02 (2.2 / 2.5
+    definition: 2.5e-4 grid, Savitzky-Golay 7, 2): 4 of the 21 usable curves
+    with this P(q), the curves named in TIMELINE 2.5."""
+    grid = np.arange(0.004, 0.12, 2.5e-4)
+    above = []
+    for name, row in meta["samples"].items():
+        if row["flag"]:
+            continue
+        sq = np.load(SQ_DIR / f"{name}_sq.npy")
+        s = savgol_filter(np.interp(grid, sq[:, 0], sq[:, 1]), 7, 2)
+        if s[(grid >= 0.02) & (grid < 0.0335)].max() > s[(grid >= 0.006) & (grid < 0.02)].max():
+            above.append(name)
+    assert sorted(above) == ["chol_020_nacl_10_bridge_20", "chol_020_nacl_20_bridge_20",
+                             "chol_060_nacl_30_bridge_20", "chol_060_nacl_40_bridge_20"]
+
+
 # ---------------------------------------------------------------- extraction (sasmodels, bumps)
 
 @pytest.fixture(scope="module")
@@ -93,14 +113,14 @@ def ms():
     return mod
 
 
-R, PD = 123.49, 0.1268
+R, PD = 127.73, 0.1338
 Q = np.linspace(0.003, 0.15, 400)
 
 
 def test_form_factor_is_one_at_low_q(ms):
     """P -> 1 as q -> 0 and follows Guinier, P ~ exp(-q^2 Rg^2 / 3) with
     Rg^2 = (3/5) <R^8>/<R^6> for a polydisperse sphere (volume^2 weighted);
-    at q = 0.003, qR = 0.37 already, so P is about 0.97 there, not 1."""
+    at q = 0.003, qR = 0.38 already, so P is about 0.97 there, not 1."""
     q0 = np.array([1e-5, 1e-4])
     assert ms.form_factor(q0, R, PD) == pytest.approx(np.ones(2), rel=1e-3)
     r = R * (1 + PD * np.linspace(-3, 3, 2001))
@@ -133,6 +153,7 @@ def test_regenerate_matches_files(ms, meta, tmp_path):
     """Rerunning the script gives the committed fit and S(q) (q <= 0.12, where S is not
     near zero; tolerance allows other sasmodels / bumps builds)."""
     new = ms.main(["--data", str(COLLECTION), "--out", str(tmp_path)])
+    assert new["formfactor"]["reference"]["input_md5"] == meta["formfactor"]["reference"]["input_md5"]
     assert new["formfactor"]["radius_A"] == pytest.approx(meta["formfactor"]["radius_A"], rel=1e-4)
     assert new["formfactor"]["pd"] == pytest.approx(meta["formfactor"]["pd"], rel=1e-3)
     for name, row in meta["samples"].items():

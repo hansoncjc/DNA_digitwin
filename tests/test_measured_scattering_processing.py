@@ -1,5 +1,6 @@
 """Measured S(q) -> BO targets (measured_scattering_processing.py) and the
-Huat settings (Sq_measured/targets_config.json), TIMELINE 2.1: the processing
+Huat settings (Sq_measured/targets_config.json), TIMELINE 2.1, revised in 2.6
+(DOPC P(q), every q kept, first peak by peak_prominence): the processing
 steps, the classification of the 18 targets, the flat-curve test, and the
 committed target files."""
 import json
@@ -8,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.signal import find_peaks, savgol_filter
 
 import measured_scattering_processing as msp
 from datasets import Dataset
@@ -19,14 +21,31 @@ CONFIG = SQ_DIR / "targets_config.json"
 CFG = msp.load_config(CONFIG)
 KW = CFG["metric_kwargs"]
 Q_RANGE = tuple(CFG["compare_q_range"])
-Q_HI = KW["peak_search_range"][1]
+PARAMS = shift_rmse_params(KW)
 
 
 @pytest.fixture(scope="module")
 def targets():
-    """name -> (processed [q, S, sigma_S], q_lo, S <= 0 points dropped)."""
-    return {t["name"]: msp.process_target(np.load(SQ_DIR / t["file"]), Q_HI)
+    """name -> (processed [q, S, sigma_S], S <= 0 points dropped)."""
+    return {t["name"]: msp.process_target(np.load(SQ_DIR / t["file"]))
             for t in CFG["targets"]}
+
+
+def _first_peak(arr):
+    return detect_first_peak(arr[:, :2], search_range=PARAMS["peak_search_range"],
+                             prominence_frac=PARAMS["prominence_frac"],
+                             dispersed_delta=PARAMS["dispersed_delta"],
+                             peak_prominence=PARAMS["peak_prominence"])
+
+
+def _prominences(arr):
+    """(q, prominence) of every local maximum of the smoothed curve in the
+    search window, as the first-peak rule sees them."""
+    lo, hi = PARAMS["peak_search_range"]
+    m = (arr[:, 0] >= lo) & (arr[:, 0] <= hi)
+    smooth = savgol_filter(arr[m, 1], 5, 2)
+    idx, props = find_peaks(smooth, prominence=0.0)
+    return arr[m, 0][idx], props["prominences"]
 
 
 # The test data without salt; used only to state what is expected of them.
@@ -42,11 +61,14 @@ def _loss(tgt, s, **kw):
 # ---------------------------------------------------------------- settings JSON
 
 def test_settings_are_valid_and_defaults_untouched():
-    p = shift_rmse_params(KW)
+    p = PARAMS
     assert p["peak_search_range"] == (0.006, 0.03)
-    assert p["dispersed_delta"] == 0.2 and p["dispersed_shift"] == 0.5
+    assert p["peak_prominence"] == 0.45
+    assert "dispersed_delta" not in KW      # not used with peak_prominence
+    assert p["dispersed_shift"] == 0.5
     assert p["intensity_scale"] == "none"
-    assert Q_RANGE == (0.006, 0.10)
+    # the comparison starts at the higher first q of the two curves
+    assert Q_RANGE == (0.0, 0.10)
     assert CFG["metric"] == "shift_rmse"
     assert CFG["datatype"] == "sq" and CFG["trim_tail"] == 0
     # virtual-data campaigns keep the shift_rmse defaults
@@ -54,6 +76,7 @@ def test_settings_are_valid_and_defaults_untouched():
     assert SHIFT_RMSE_DEFAULTS["dispersed_delta"] == 0.5
     assert SHIFT_RMSE_DEFAULTS["dispersed_shift"] == 0.0
     assert SHIFT_RMSE_DEFAULTS["intensity_scale"] == "asymptote"
+    assert SHIFT_RMSE_DEFAULTS["peak_prominence"] is None
 
 
 def test_target_list_covers_the_bridged_curves():
@@ -82,59 +105,62 @@ def test_load_config_rejects_repeated_names(tmp_path):
 
 # ---------------------------------------------------------------- processing steps
 
-def test_q_lo_rule_synthetic():
-    q = np.linspace(0.003, 0.05, 200)
-    # rise above 1, then below 1 from q = 0.012 on
-    s = np.where(q < 0.012, 2.0, 0.8)
-    assert 0.0115 < msp.target_q_lo(np.column_stack([q, s]), 0.03) < 0.0125
-    # already below 1 at the lowest q: the bound is the first point
-    assert msp.target_q_lo(np.column_stack([q, np.full_like(q, 0.7)]), 0.03) == pytest.approx(q[0])
-    # never below 1: no bound, raise
-    with pytest.raises(ValueError, match="never drops below 1"):
-        msp.target_q_lo(np.column_stack([q, np.full_like(q, 1.3)]), 0.03)
-    # only q <= q_hi counts
-    s2 = np.column_stack([q, np.where(q < 0.035, 1.2, 0.8)])
-    with pytest.raises(ValueError):
-        msp.target_q_lo(s2, 0.03)
-    assert 0.034 < msp.target_q_lo(s2, 0.045) < 0.036
-
-
 def test_process_target_synthetic():
-    """Cut at the bound, then S <= 0 dropped; columns kept, input unchanged."""
+    """Every q is kept (no lower bound); non-finite rows and S <= 0 dropped;
+    rows sorted; columns kept; input unchanged."""
     q = np.linspace(0.003, 0.05, 200)
     s = np.where(q < 0.012, 2.0, 0.8)
     s[150], s[160] = -0.3, 0.0
-    curve = np.column_stack([q, s, 0.1 * np.ones_like(q)])
+    curve = np.column_stack([q, s, 0.1 * np.ones_like(q)])[::-1].copy()
+    curve[5, 1] = np.nan
     before = curve.copy()
-    out, q_lo, n_dropped = msp.process_target(curve, 0.03)
+    out, n_dropped = msp.process_target(curve)
     np.testing.assert_array_equal(curve, before)
     assert n_dropped == 2 and (out[:, 1] > 0).all() and out.shape[1] == 3
-    np.testing.assert_array_equal(out, curve[(q >= q_lo) & (s > 0)])
+    assert np.all(np.diff(out[:, 0]) > 0)
+    assert out[0, 0] == q[0] and out.shape[0] == 200 - 3
 
 
-def test_processed_targets(targets):
-    for name, (arr, q_lo, _) in targets.items():
-        if name in NO_SALT:
-            assert 0.012 < q_lo < 0.013, name    # after the low-q rise
-        else:
-            assert q_lo < 0.0075, name           # before the first peak (q1 >= 0.0105)
-        assert arr[0, 0] >= q_lo and arr.shape[1] == 3
-        assert (arr[:, 1] > 0).all(), name
+def test_processed_targets_keep_low_q(targets):
+    """The targets start at the first measured q (0.0026-0.0035), low-q rise
+    included."""
+    for name, (arr, _) in targets.items():
+        raw = np.load(SQ_DIR / f"{name}_sq.npy")
+        assert arr[0, 0] == raw[0, 0] and 0.0025 < arr[0, 0] < 0.0036, name
+        assert (arr[:, 1] > 0).all() and arr.shape[1] == 3, name
 
 
 def test_classification(targets):
-    """15 aggregated targets have their first peak at q 0.0105-0.0141, the
-    three 0 mM targets are dispersed."""
-    kw = shift_rmse_params(KW)
-    for name, (arr, _, _) in targets.items():
-        pk = detect_first_peak(arr[:, :2], search_range=kw["peak_search_range"],
-                               dispersed_delta=kw["dispersed_delta"])
+    """15 aggregated targets have their first peak at q 0.0105-0.0141 with
+    prominence >= 0.58, also the three where the second group is taller
+    (C20/10, C60/30, C60/40); the three 0 mM targets have no local maximum
+    with prominence above 0.22 and are dispersed. 0.45 lies between."""
+    for name, (arr, _) in targets.items():
+        pk = _first_peak(arr)
+        q, prom = _prominences(arr)
         if name in NO_SALT:
-            assert pk.dispersed and pk.s_max - 1 < 0.05, name
+            assert pk.dispersed and np.isnan(pk.q1), name
+            assert prom.max() < 0.22, name
         else:
             assert not pk.dispersed and pk.n_peaks_found >= 1, name
             assert 0.0104 < pk.q1 < 0.0142, name
-            assert pk.s_max - 1 > 0.27, name
+            chosen = np.flatnonzero(prom >= PARAMS["peak_prominence"])[0]
+            assert abs(q[chosen] - pk.q1) < 5e-4, name
+            assert prom[chosen] > 0.58, name
+            assert prom[:chosen].max(initial=0.0) < 0.05, name
+
+
+def test_taller_second_group_does_not_win(targets):
+    """Where the smoothed maximum of the window is in the second group
+    (q > 0.02), the first peak is still the one near 0.013."""
+    taller = []
+    for name, (arr, _) in targets.items():
+        pk = _first_peak(arr)
+        if not pk.dispersed and pk.s_max > pk.s_peak + 0.05:
+            taller.append(name)
+            assert pk.q1 < 0.0142, name
+    assert {"chol_020_nacl_10_bridge_20", "chol_060_nacl_30_bridge_20",
+            "chol_060_nacl_40_bridge_20"} <= set(taller)
 
 
 # ---------------------------------------------------------------- loss on the targets
@@ -143,7 +169,7 @@ def test_flat_curve_loses_on_aggregated_targets(targets):
     """A flat S = 1 must score worse than the target with its log contrast
     doubled or tripled (right spacing, peaks too tall) on every aggregated
     target. On the 0 mM targets nothing has a peak, so flat pays no penalty."""
-    for name, (arr, _, _) in targets.items():
+    for name, (arr, _) in targets.items():
         s = arr[:, 1]
         flat = _loss(arr, np.ones_like(s))
         if name in NO_SALT:
@@ -162,14 +188,15 @@ def test_flat_ties_doubled_contrast_without_penalty(targets):
     assert doubled == pytest.approx(flat, abs=0.005)
 
 
-def test_comparison_starts_at_the_higher_bound(targets):
-    """The comparison starts at the higher of the lower end of compare_q_range
-    and the first q of the target, for every target."""
-    sim = np.column_stack([np.linspace(0.001, 0.2, 800), np.ones(800)])
-    for name, (arr, _, _) in targets.items():
-        diag = shift_rmse_loss(arr[:, :2], sim, Q_RANGE, metric_kwargs=KW)[1]
-        start = diag["grid_lo"] * diag["x_scale_tgt"]
-        assert start == pytest.approx(max(arr[0, 0], Q_RANGE[0])), name
+def test_comparison_starts_at_the_higher_first_q(targets):
+    """With compare_q_range starting at 0 the comparison starts at the higher
+    of the first q of the two curves."""
+    for sim_lo in (0.001, 0.004):
+        sim = np.column_stack([np.linspace(sim_lo, 0.2, 800), np.ones(800)])
+        for name, (arr, _) in targets.items():
+            diag = shift_rmse_loss(arr[:, :2], sim, Q_RANGE, metric_kwargs=KW)[1]
+            start = diag["grid_lo"] * diag["x_scale_tgt"]
+            assert start == pytest.approx(max(arr[0, 0], sim_lo)), (name, sim_lo)
 
 
 # ---------------------------------------------------------------- target files
@@ -183,10 +210,11 @@ def test_write_targets_and_committed_files(tmp_path, targets):
         json.loads((committed / "targets.json").read_text())
     assert {p.name for p in committed.glob("*.npy")} == {t["file"] for t in CFG["targets"]}
     for r in rows:
-        arr, q_lo, n_dropped = targets[r["name"]]
+        arr, n_dropped = targets[r["name"]]
         np.testing.assert_array_equal(np.load(committed / r["file"]), arr)
         assert msp._md5(committed / r["file"]) == r["md5"]
-        assert (r["q_lo"], r["n_points"], r["n_nonpositive_dropped"]) == (q_lo, len(arr), n_dropped)
+        assert msp._md5(SQ_DIR / r["file"]) == r["source_md5"]
+        assert (r["q_first"], r["n_points"], r["n_nonpositive_dropped"]) == (arr[0, 0], len(arr), n_dropped)
         ds = Dataset(id=r["name"], exp_path=committed / r["file"], datatype=CFG["datatype"])
         np.testing.assert_array_equal(ds.load_exp_curve(trim_tail=CFG["trim_tail"]), arr[:, :2])
 

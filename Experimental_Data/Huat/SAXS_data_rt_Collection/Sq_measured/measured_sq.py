@@ -4,9 +4,12 @@ Method (Pq debug report, priorities 1 + 2, no empirical correction r(q)):
 
 1. P(q): polydisperse sphere (sasmodels ``sphere``, Gaussian radius
    distribution, 35 points over +-3 sigma, no smearing, background 0).
-   R and pd come from a joint fit of the dispersed no-bridge samples
-   (shared R and pd; own scale and background >= 0 per curve; bumps LM),
-   in q 0.015-0.16.
+   R and pd come from a fit to the SAXS curve of silica + DOPC bilayer
+   (Chiang et al. 2025 Fig. 2A; ``reference/Silica_DOPC_SAXS.npy``, see
+   ``reference/README.md``) in q 0.015-0.16, with scale and background >= 0
+   free (bumps LM). TIMELINE 2.5, author's choice of 2026-12-02. Until
+   2026-12-04 (TIMELINE 2.2) R and pd came from a joint fit of the 17
+   dispersed no-bridge samples of this collection (R 123.49 A, pd 0.1268).
 2. Per bridged sample, with R and pd fixed: fit I = c*P + B (B >= 0) in the
    normalization window q 0.033-0.12, where S ~ 1 is assumed.
 3. S = (I - B) / (c*P), sigma_S = sigma / (c*P), on the full measured q grid.
@@ -19,8 +22,9 @@ form_factor, fit_joint, extract_sq). Citation: sasmodels
 as used by SasView (https://www.sasview.org).
 
 Usage (defaults: --data is the parent folder SAXS_data_rt_Collection/,
---out is this folder; needs sasmodels and bumps):
-    python measured_sq.py [--data <dir with *.npy [q, I, sigma]>] [--out <dir>]
+--ref is reference/Silica_DOPC_SAXS.npy, --out is this folder; needs
+sasmodels and bumps):
+    python measured_sq.py [--data <dir with *.npy [q, I, sigma]>] [--ref <npy>] [--out <dir>]
 
 See README.md in this folder for the decisions and how to use the output.
 """
@@ -44,12 +48,11 @@ SPHERE = load_model("sphere")
 PD_DEFAULTS = {"radius_pd_type": "gaussian", "radius_pd_n": 35, "radius_pd_nsigma": 3}
 SLD, SLD_SOLVENT = 1.0, 0.0           # contrast is absorbed in ``scale``
 
-REF_WINDOW = (0.015, 0.16)            # joint fit of the no-bridge reference
+REF_FILE = HERE / "reference" / "Silica_DOPC_SAXS.npy"   # silica + DOPC, [q, I, sigma]
+REF_WINDOW = (0.015, 0.16)            # sphere fit of the reference
 NORM_WINDOW = (0.033, 0.12)           # per-sample c and B (REPORT 5.15)
 REL_FLOOR = 0.03
 
-# no-bridge samples that self-aggregated (REPORT 5.7): not part of the reference
-AGGREGATED = ("chol_020_nacl_20_bridge_00", "chol_020_nacl_30_bridge_00", "chol_020_nacl_40_bridge_00")
 # usable as a file but flagged (REPORT 5.6): 1800 mm only, q <= 0.116, sigma/I 37 % at q 0.05
 FLAGGED = {"chol_140_nacl_00_bridge_20": "1800 mm only, q <= 0.116, sigma/I ~37 % at q = 0.05"}
 
@@ -141,20 +144,19 @@ def md5(path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default=str(HERE.parent), help="folder with <name>.npy [q, I, sigma]")
+    ap.add_argument("--ref", default=str(REF_FILE), help="reference curve for P(q), .npy [q, I, sigma]")
     ap.add_argument("--out", default=str(HERE))
     ap.add_argument("--ref-window", nargs=2, type=float, default=REF_WINDOW)
     ap.add_argument("--norm-window", nargs=2, type=float, default=NORM_WINDOW)
     args = ap.parse_args(argv)
 
-    data, out = Path(args.data), Path(args.out)
+    data, ref, out = Path(args.data), Path(args.ref), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    files = sorted(data.glob("*.npy"))
-    ref = [f for f in files if f.stem.endswith("_bridge_00") and f.stem not in AGGREGATED]
-    smp = [f for f in files if not f.stem.endswith("_bridge_00")]
+    smp = [f for f in sorted(data.glob("*.npy")) if not f.stem.endswith("_bridge_00")]
 
-    ff = fit_joint([load_iq(f) for f in ref], tuple(args.ref_window))
+    ff = fit_joint([load_iq(ref)], tuple(args.ref_window))
     R, PD = ff["radius_A"], ff["pd"]
-    print(f"P(q): joint fit of {len(ref)} no-bridge curves in q {args.ref_window}: "
+    print(f"P(q): sphere fit of {ref.name} in q {args.ref_window}: "
           f"R = {R:.4f} +- {ff['radius_err']:.4f} A, pd = {PD:.5f} +- {ff['pd_err']:.5f}, "
           f"chi2_red = {ff['chi2_red']:.3f}")
 
@@ -175,8 +177,8 @@ def main(argv=None):
         "rel_floor": REL_FLOOR,
         "formfactor": {"radius_A": R, "pd": PD, "radius_err": ff["radius_err"], "pd_err": ff["pd_err"],
                        "chi2_red": ff["chi2_red"], "window": ff["window"],
-                       "reference": {f.stem: {"scale": c, "background": b, "input_md5": md5(f)}
-                                     for f, c, b in zip(ref, ff["scale"], ff["background"])}},
+                       "reference": {"file": ref.name, "scale": ff["scale"][0],
+                                     "background": ff["background"][0], "input_md5": md5(ref)}},
         "norm_window": list(args.norm_window),
         "samples": rows,
         "columns": ["q (1/A)", "S", "sigma_S"],

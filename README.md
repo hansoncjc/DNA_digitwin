@@ -159,12 +159,13 @@ form-factor division itself. The simulated side always produces an
 S(q), so the choice only affects how the experimental curve is read.
 
 Measured S(q) of the 22 bridged Huat room-temperature curves (sasmodels
-polydisperse sphere fitted to the no-bridge curves, c and B fitted per
-curve in q 0.033–0.12 Å⁻¹) are in
+polydisperse sphere fitted to the silica + DOPC SAXS curve, c and B fitted
+per curve in q 0.033–0.12 Å⁻¹) are in
 `Experimental_Data/Huat/SAXS_data_rt_Collection/Sq_measured/`, as
 `[q, S, sigma_S]` for `datatype="sq"`. Read its `README.md` before use: keep
 the loss q range below about 0.10 Å⁻¹, and `chol_140_nacl_00_bridge_20` is
-flagged.
+flagged. BO targets made from them, with their loss settings, are in its
+`targets/` and `targets_config.json`.
 
 Use `trim_tail=N` on `make_global_objective` to drop the last `N`
 points of the loaded experimental curve before comparison. The default
@@ -226,6 +227,14 @@ is emitted if non-default values are supplied).
   the saved inverse-run curves; `dispersed_shift=0` avoids a step in the
   loss at the dispersed boundary (mapping ground truth contains
   dispersed conditions).
+
+  `peak_prominence` (default `None`, measured targets only) replaces this
+  rule: a first peak is a `find_peaks` peak of the smoothed curve with
+  prominence at least `peak_prominence` (absolute, in S units), the lowest-q
+  one is taken, and a curve with none in the search window is dispersed;
+  `dispersed_delta`, `prominence_frac` and `no_peak` are then unused. A
+  low-q rise or a taller second peak group does not change a peak's
+  prominence. With `None` the rule above is unchanged.
 
   `intensity_scale="none"` (default `"asymptote"`) skips the asymptote
   scaling and compares the simulated curve at its own intensity; the

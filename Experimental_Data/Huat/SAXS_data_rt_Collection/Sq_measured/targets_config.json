@@ -5,10 +5,10 @@
   "metric_kwargs": {
     "intensity_scale": "none",
     "peak_search_range": [0.006, 0.03],
-    "dispersed_delta": 0.2,
+    "peak_prominence": 0.45,
     "dispersed_shift": 0.5
   },
-  "compare_q_range": [0.006, 0.1],
+  "compare_q_range": [0.0, 0.1],
   "targets": [
     {"name": "chol_020_nacl_00_bridge_20", "file": "chol_020_nacl_00_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 20.0, "C_NaCl": 0.0},
     {"name": "chol_020_nacl_10_bridge_20", "file": "chol_020_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 20.0, "C_NaCl": 10.0},

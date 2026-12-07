@@ -412,12 +412,14 @@ def check_target(cfg):
     p = metrics.shift_rmse_params(kwargs)
     peak = metrics.detect_first_peak(
         curve, search_range=p["peak_search_range"], prominence_frac=p["prominence_frac"],
-        dispersed_delta=p["dispersed_delta"],
+        dispersed_delta=p["dispersed_delta"], peak_prominence=p["peak_prominence"],
     )
     if peak.dispersed:
+        rule = (f"smoothed S max - 1 = {peak.s_max - 1:.4f} < dispersed_delta={p['dispersed_delta']}"
+                if p["peak_prominence"] is None
+                else f"no peak with prominence >= {p['peak_prominence']}")
         print(
-            f"[inverse] WARNING: target is dispersed (smoothed S max - 1 = "
-            f"{peak.s_max - 1:.4f} < dispersed_delta={p['dispersed_delta']} in "
+            f"[inverse] WARNING: target is dispersed ({rule} in "
             f"{p['peak_search_range']}): no alignment, spacing term dispersed_shift="
             f"{p['dispersed_shift']}; continuing"
         )
