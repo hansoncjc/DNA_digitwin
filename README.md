@@ -111,8 +111,13 @@ task 0c-1, 2026-10-09) is the mapping `mode="map"` uses:
 - `g = r0 / (r0 − 1)` (particle size over shell thickness);
   `m = a_m · g`, `n = (a_m + delta) · g`.
 - `U0 = A · (C_anchor / 100) · (1 + K_s · C_NaCl)`.
-- `check_mapped_params` rejects `U0 < 0.5`, `n < 5.5`, `m < 4`,
-  `n − m < 1` (the range checked in task 0a); such an evaluation fails.
+- `check_mapped_params` rejects `U0 < 0.17`, `n < 5.5`, `m < 4`,
+  `n − m < 1` and `U(0.5 r0) < 31.0` kT; such an evaluation fails. The
+  energy limit keeps pairs out of the zero-force core of the table: it is
+  that of the softest potential checked in task 0a (`U0 = 0.5`, `n = 5.5`,
+  `m = 4`). `U0 = 0.17` is the lowest value simulated
+  (`campaigns/low-u0-check/`, TIMELINE 2.10). Until 2026-12-20 the limit was
+  `U0 ≥ 0.5`; every point inside the old limits is inside the new ones.
 
 The older mapping functions below are kept but not used by `bo.py`:
 

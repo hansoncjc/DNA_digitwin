@@ -77,13 +77,14 @@ def test_the_whole_box_maps_inside_the_limits(campaign):
         p = physics_map(t["L_bridge"], t["C_anchor"], t["C_NaCl"], **init)
         check_mapped_params(p["U0"], p["n"], p["m"])
         assert run_r41.box_fraction(c["param_cfg"], t, n=256) == 1.0
-    # the corners where U0 is smallest are inside, the R3.2 box is not for b's targets
+    # the corners where U0 is smallest are inside; since TIMELINE 2.10 (U0 >= 0.17, energy
+    # limit at 0.5 r0) the R3.2 box is inside for C_anchor 20 at 0 mM too
     lo = {k: v["bounds"][0] for k, v in c["param_cfg"].items()}
     for t in r41.targets(campaign):
         p = physics_map(t["L_bridge"], t["C_anchor"], t["C_NaCl"], **lo)
         check_mapped_params(p["U0"], p["n"], p["m"])
     c20 = next(t for t in r41.targets("b") if t["name"] == "chol_020_nacl_00_bridge_20")
-    assert run_r41.box_fraction(r32.PARAM_CFG, c20, n=256) == 0.0
+    assert run_r41.box_fraction(r32.PARAM_CFG, c20, n=256) == 1.0
 
 
 # ------------------------------------------------------------------ startup checks
@@ -139,7 +140,7 @@ def test_startup_checks_fail_on_md5(tmp_path, monkeypatch):
 
 def test_startup_checks_fail_when_the_box_leaves_the_limits(tmp_path, monkeypatch):
     cfg = copy.deepcopy(r41.CAMPAIGNS["b"]["param_cfg"])
-    cfg["A"] = {"bounds": (0.85, 5.0), "init": 3.0}
+    cfg["A"] = {"bounds": (0.5, 5.0), "init": 3.0}   # C_anchor 20 at 0 mM: U0 from 0.1
     monkeypatch.setitem(r41.CAMPAIGNS, "b", dict(r41.CAMPAIGNS["b"], param_cfg=cfg))
     with pytest.raises(SystemExit) as exc:
         run_r41.main(["--campaign", "b", "--smoke", "--out", str(tmp_path / "o"), "--check-only",

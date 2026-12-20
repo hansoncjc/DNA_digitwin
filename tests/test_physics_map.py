@@ -9,9 +9,11 @@ import pytest
 import torch
 
 import bo
+import datasets as datasets_mod
+import simulation
 from datasets import (
     FIXED_LINKER_NM, PHYSICS_COEFFS, Dataset, ExperimentalParams, SimulationParams,
-    check_mapped_params, physics_map,
+    check_mapped_params, core_barrier, physics_map,
 )
 from shift_rmse_curves import crystal_curve
 from simulation import resolve_table_bounds
@@ -62,11 +64,41 @@ def test_salt_only_raises_U0():
 
 def test_check_mapped_params():
     check_mapped_params(0.5, 5.5, 4.0)
-    for bad in [(0.49, 12.0, 6.0), (2.0, 5.4, 4.0), (2.0, 12.0, 3.9), (2.0, 6.0, 5.5)]:
+    check_mapped_params(0.17, 12.0, 6.0)
+    for bad in [(0.169, 12.0, 6.0), (2.0, 5.4, 4.0), (2.0, 12.0, 3.9), (2.0, 6.0, 5.5),
+                (0.49, 5.5, 4.0)]:
         with pytest.raises(ValueError, match="outside the checked range"):
             check_mapped_params(*bad)
     with pytest.raises(ValueError, match="k must be > 0"):
         physics_map(20.0, 60.0, 0.0, k=0.0, A=1.0, K_s=0.0, a_m=3.0, delta=3.0)
+
+
+def test_core_barrier_is_the_table_energy_at_rmin():
+    assert datasets_mod.CORE_RATIO == simulation.DEFAULT_RMIN_K
+    assert datasets_mod.CORE_BARRIER_MIN == pytest.approx(31.006, abs=1e-3)
+    for r0 in (1.5, 2.421):
+        V, _ = simulation.mie_r0(0.5 * r0, 0.5 * r0, 4 * r0, 0.17, 6.8, 5.0, r0)
+        assert core_barrier(0.17, 6.8, 5.0) == pytest.approx(float(V))
+
+
+def test_every_point_inside_the_old_limits_is_accepted():
+    """Old limits: U0 >= 0.5, n >= 5.5, m >= 4, n - m >= 1 (task 0a, until 2026-12-20)."""
+    for U0 in (0.5, 0.75, 2.0, 8.0):
+        for n in np.linspace(5.5, 40.0, 60):
+            for m in np.linspace(4.0, n - 1.0, 40):
+                check_mapped_params(U0, n, m)
+
+
+@pytest.mark.parametrize("L_bridge,accepted", [(20.0, True), (40.0, False), (80.0, False)])
+def test_core_barrier_at_U0_017(L_bridge, accepted):
+    """C_anchor 20, no salt, A 0.85: the softest potential of the R4.1 box passes at 20 bp only."""
+    p = physics_map(L_bridge, 20.0, 0.0, k=0.90, A=0.85, K_s=0.0, a_m=2.91, delta=1.09)
+    assert p["U0"] == pytest.approx(0.17)
+    if accepted:
+        check_mapped_params(p["U0"], p["n"], p["m"])
+    else:
+        with pytest.raises(ValueError, match=r"U\(0.5 r0\)=.* kT < 31.01 kT"):
+            check_mapped_params(p["U0"], p["n"], p["m"])
 
 
 # ---------------- R3.2 configuration ---------------- #
@@ -155,7 +187,7 @@ def test_resolve_map_params_and_density():
     ds.sim.density = None
     with pytest.raises(ValueError, match="density"):
         bo._resolve_sim_params(ds, dict(r32.GROUND_TRUTH), "map")
-    low = {**r32.GROUND_TRUTH, "A": 0.5}
+    low = {**r32.GROUND_TRUTH, "A": 0.2}
     with pytest.raises(ValueError, match="U0"):
         bo._resolve_sim_params(_ds("d0", 20.0, 60.0, 0.0), low, "map")
 
@@ -183,8 +215,8 @@ def test_parallel_prepare_map_mode(tmp_path):
         with open(tmp_path / "eval_000" / ds.id / f"sim_params_{ds.id}.csv", newline="") as fh:
             row = next(csv.DictReader(fh))
         assert float(row["a_m"]) == pytest.approx(3.2) and "alpha" not in row
-    specs, plans, fails, reason = _prepare(datasets, {**r32.GROUND_TRUTH, "A": 0.5}, tmp_path / "x")
-    assert reason is not None and specs == [] and len(fails) == 1  # d0 maps to U0 = 0.3
+    specs, plans, fails, reason = _prepare(datasets, {**r32.GROUND_TRUTH, "A": 0.2}, tmp_path / "x")
+    assert reason is not None and specs == [] and len(fails) == 1  # d0 maps to U0 = 0.12
 
 
 @pytest.fixture

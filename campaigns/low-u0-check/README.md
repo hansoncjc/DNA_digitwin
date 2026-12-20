@@ -31,6 +31,14 @@ where C_anchor 20 at 0 mM has U0 = 0.2 A, i.e. 0.17 at A = 0.85?
   every n and m: at n 5.5, m 4 the energy at 0.5 r0 would be 10.5 kT.
 - One run per point: no error estimate.
 
+## Result (2026-12-20, job 44406197, commit 24863ab)
+
+All six runs pass: 0 of 225,000 samples below 0.5 r0 in each, no first peak.
+Closest pair 0.721, 0.559, 0.751, 0.598, 0.769, 0.622 r0 (index 0-5); control
+0.536 r0. The closest distances follow the Boltzmann estimate, so the limit in
+`datasets.check_mapped_params` is now U0 >= 0.17 and U(0.5 r0) >= 31.0 kT
+instead of U0 >= 0.5. The text above describes the state before the runs.
+
 ## Submission (commands for the author)
 
 1. Locally: commit and push.

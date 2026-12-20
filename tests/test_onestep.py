@@ -125,8 +125,8 @@ def test_search_must_match_the_mode(tmp_path, target):
 
 
 def test_box_point_outside_the_checked_range(tmp_path, pipeline, target):  # noqa: F811
-    search = {**SEARCH, "C_anchor": {"bounds": (10.0, 170.0), "init": 100.0}}  # U0 < 0.5
-    with pytest.raises(inverse.ConfigError, match="U0=.* < 0.5"):
+    search = {**SEARCH, "C_anchor": {"bounds": (10.0, 170.0), "init": 100.0}}  # U0 0.12
+    with pytest.raises(inverse.ConfigError, match="U0=.* < 0.17"):
         inverse.run(_onestep_config(tmp_path, target, search=search), check=True)
     assert pipeline["calls"] == 0
 

@@ -31,13 +31,26 @@ PHYSICS_COEFFS = ("k", "A", "K_s", "a_m", "delta")
 #: inverse design, BO over conditions), else from dataset.exp (training).
 CONDITION_NAMES = ("L_bridge", "C_anchor", "C_NaCl")
 
-# Lower limits of the mapped parameters. U0 >= 0.5 with n >= 5.5 and m >= 4
-# is where task 0a checked that pairs stay out of r < rmin = 0.5 r0;
-# n - m >= 1 is the inverse-design box (m <= n - 1).
-U0_MIN = 0.5
+# Lower limits of the mapped parameters. n >= 5.5 and m >= 4 are from task 0a,
+# n - m >= 1 is the inverse-design box (m <= n - 1). What keeps a pair out of
+# the zero-force core of the table, r < rmin = 0.5 r0, is the energy U(0.5 r0):
+# it must be at least that of the softest potential task 0a checked (U0 0.5,
+# n 5.5, m 4: 31.0 kT). U0 >= 0.17 is the lowest U0 simulated (TIMELINE 2.10,
+# campaigns/low-u0-check). Both replace U0 >= 0.5 of task 0a; every (U0, n, m)
+# inside the old limits is inside these.
+U0_MIN = 0.17
 N_MIN = 5.5
 M_MIN = 4.0
 NM_GAP_MIN = 1.0
+CORE_RATIO = 0.5   # rmin / r0, simulation.DEFAULT_RMIN_K
+
+
+def core_barrier(U0, n, m):
+    """Pair energy U(0.5 r0) in kT at the start of the table (independent of r0)."""
+    return U0 / (n - m) * (m * CORE_RATIO ** -n - n * CORE_RATIO ** -m)
+
+
+CORE_BARRIER_MIN = core_barrier(0.5, N_MIN, M_MIN)
 
 
 def physics_map(L_bridge, C_anchor, C_NaCl, *, k, A, K_s, a_m, delta, d_si=24.6):
@@ -93,6 +106,9 @@ def check_mapped_params(U0, n, m, tol=1e-9):
         problems.append(f"m={m:.4g} < {M_MIN}")
     if n - m < NM_GAP_MIN - tol:
         problems.append(f"n-m={n - m:.4g} < {NM_GAP_MIN}")
+    elif core_barrier(U0, n, m) < CORE_BARRIER_MIN - tol:
+        problems.append(f"U(0.5 r0)={core_barrier(U0, n, m):.4g} kT < {CORE_BARRIER_MIN:.4g} kT "
+                        f"(U0={U0:.4g}, n={n:.4g}, m={m:.4g})")
     if problems:
         raise ValueError("Mapped parameters outside the checked range: " + ", ".join(problems))
 
