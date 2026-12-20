@@ -39,7 +39,7 @@ DNA_digitwin/
 │   ├── r3.1-gt/          # R3.1: virtual ground truth (conditions, coefficients, generation, QC); mapping/ground_truth.json
 │   ├── r3.2-physics-validate/  # R3.2: BO training of the physics-based mapping on it; mapping/r3.2_eval056.json
 │   ├── r4-measured/      # R4: physics-based mapping trained on six measured SAXS curves (data/ in the repo)
-│   ├── r4.1-measured-all/  # R4.1a/b: the same on the 16 / 18 measured targets of Sq_measured/targets/ (TIMELINE 2.3)
+│   ├── r4.1-measured-all/  # R4.1a/b/c: the same on 16 / 18 / 19 measured targets of Sq_measured/targets/ (TIMELINE 2.3, 2.11)
 │   ├── r5.1-predict/     # R5.1: S(q) predicted with the R3.2 eval-56 coefficients at new conditions
 │   └── inverse/
 │       ├── inverse-example/  # inverse.py example config (smoke tests), sbatch templates

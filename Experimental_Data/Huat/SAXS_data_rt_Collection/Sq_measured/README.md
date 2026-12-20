@@ -17,7 +17,7 @@ SAXS_data_rt_Collection/
     ├── <name>_sq.npy       S(q), [q, S, sigma_S], 22 bridged curves
     ├── fit.json            fitted parameters, versions, input md5, flags
     ├── targets_config.json settings for BO: target list, conditions, exclusions, loss
-    ├── targets/            processed targets for BO (18 curves) and targets.json
+    ├── targets/            processed targets for BO (19 curves) and targets.json
     └── README.md
 ```
 
@@ -61,9 +61,11 @@ About the curves:
 - **q range**: the files keep the full measured q. S falls below 1 above q ≈ 0.10 Å⁻¹ (median
   over the 21 usable curves: S 0.88 in 0.10-0.11, 0.62 in 0.11-0.12, 0.08 in 0.12-0.13): the
   measured I drops below a flat background there. Keep the loss q range below about 0.10 Å⁻¹.
-- **`chol_140_nacl_00_bridge_20`** is flagged in `fit.json` (1800 mm only, q <= 0.116,
-  sigma/I ≈ 37 % at q = 0.05; its background is 3.4 times I at q = 0.075). It is produced but
-  is **not a BO target**.
+- **`chol_140_nacl_00_bridge_20`** is flagged in `fit.json` (1800 mm only, q 0.0045-0.116,
+  sigma/I ≈ 37 % at q = 0.05; its background is 3.4 times I at q = 0.075). It is not one of the "21
+  usable curves" counted here. Its first peak (q1 0.0127) is usable, its S above q ≈ 0.03 is not
+  (TIMELINE 2.8; vault note `01_Blocks/01_Experiment/Huat_Data_zero_salt.md`, section 5). It is a BO
+  target since TIMELINE 2.11, over the same q range as the others (author, 2026-12-19).
 - **Known model mismatch**: S is 1.16-1.25 in q 0.06-0.075 (mean per curve, 21 usable curves).
   This is the polydisperse sphere's error, which r(q) would correct; r(q) is not used.
 - **Second peak group**: the smoothed maximum in q 0.02-0.0335 is above that in 0.006-0.02 in 4 of
@@ -81,15 +83,17 @@ About the curves:
 
 Decided with the author on 2026-12-01 (TIMELINE 2.1; vault note
 `02_Logs/02_testings/2026-12-01 Loss_measured_curves.md`) and revised on 2026-12-06 (TIMELINE 2.6,
-same note, second version: low q kept, first peak by prominence). `measured_scattering_processing.py`
+same note, second version: low q kept, first peak by prominence);
+C_anchor 140 at 0 mM added on 2026-12-19 (TIMELINE 2.8, 2.11). `measured_scattering_processing.py`
 (repo root) holds the steps, `targets_config.json` the settings of this data set. Step, the same
 for every curve:
 
 - **Drop non-finite rows and S <= 0**: `metrics.py` clips S <= 0 to 1e-12 before the log. In the
-  comparison window only the three 0 mM curves have any (4, 4 and 6 points). Above q 0.10 every
+  comparison window only the 0 mM curves have any (4, 4 and 6 points; C_anchor 140: 85 points, all
+  above q 0.03, where the points left have a median S of 3.3 in q 0.06-0.10). Above q 0.10 every
   curve has some, so the mean S there is biased up; the loss does not use q above 0.10.
 - Every q is kept, the low-q rise included: the targets start at the first measured q
-  (0.0026-0.0035). Until 2026-12-06 each target was cut at the first q where the smoothed S drops
+  (0.0026-0.0035; C_anchor 140 at 0 mM 0.0045). Until 2026-12-06 each target was cut at the first q where the smoothed S drops
   below 1.
 
 `targets/targets.json` records the first q, the number of points dropped and the md5 of each file.
@@ -116,7 +120,12 @@ Loss settings (`shift_rmse`; virtual-data campaigns keep the defaults):
   the target except for this rise scores 0.13-0.27. On the R7.1 simulated curves (not run at these
   conditions; S about 0.25 at q 0.0035) q < 0.006 carries 55-68 % (median) of the squared error.
 
-Excluded: `chol_140_nacl_00_bridge_20` and C20 at 20, 30, 40 mM (reasons in the JSON).
+Not targets: C20 at 20, 30, 40 mM. They aggregate without the bridge too, at about half the spacing
+of the bridged samples, while the mapping describes bridge-mediated attraction at a spacing given by
+the bridge (author, 2026-12-19; same vault note, section 8).
+
+The order of the target list is fixed: campaigns use the index as dataset id (`d0`, `d1`, ...), so
+a new target goes to the end.
 
 After a change of the JSON or of the S(q) files, from the repo root:
 

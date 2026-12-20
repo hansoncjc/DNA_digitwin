@@ -1,18 +1,22 @@
-"""R4.1a / R4.1b (TIMELINE 2.3): settings read from the measured data set's
-JSON, the two campaigns' targets and A boxes, startup checks on the repo
+"""R4.1a / R4.1b (TIMELINE 2.3) and R4.1c (TIMELINE 2.11): settings read from the measured data set's
+JSON, the campaigns' targets and boxes, startup checks on the repo
 targets, and both objective paths (stub simulation, stub botorch, stub
 launcher)."""
 import copy
+import inspect
+import itertools
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import gsd.hoomd
 import numpy as np
 import pytest
 
 import bo
-from datasets import check_mapped_params, physics_map
+import simulation
+from datasets import check_mapped_params, core_barrier, physics_map
 from measured_scattering_processing import load_config
 from metrics import shift_rmse_params
 from parallel import submit_parallel as sp
@@ -23,11 +27,36 @@ CAMPAIGNS = Path(__file__).resolve().parents[1] / "campaigns"
 sys.path.insert(0, str(CAMPAIGNS / "r4.1-measured-all"))
 import r41_config as r41  # noqa: E402
 import run_r41  # noqa: E402
+import stiff_check  # noqa: E402
+import low_u0_config  # noqa: E402  (path added by stiff_check)
 
 sys.path.insert(0, str(CAMPAIGNS / "r3.2-physics-validate"))
 import train_config as r32  # noqa: E402
 
 R32_BEFORE = copy.deepcopy(r32.PARAM_CFG)
+
+# Targets of R4.1a/b as they ran (4c557b7), name -> md5 of the target file, in id order d0-d17.
+AS_RUN = {
+    "chol_020_nacl_00_bridge_20": "09b4b85f389f0985c711df895cc3e21e",
+    "chol_020_nacl_10_bridge_20": "90298eadce44f5bd763d61bb90bad978",
+    "chol_060_nacl_00_bridge_20": "fb78a496285adee561ac9388329f4497",
+    "chol_060_nacl_10_bridge_20": "0af2e88c2675ea29aa8cc8749f77859f",
+    "chol_060_nacl_20_bridge_20": "4019b7e2b8b76c29155c0a1675b99d5f",
+    "chol_060_nacl_30_bridge_20": "55ea58644610d4ed269782f6ad17200c",
+    "chol_060_nacl_40_bridge_20": "b3d9572085525f22d6fc91561dcda733",
+    "chol_100_nacl_00_bridge_20": "6952810106174ffe073afe2283551401",
+    "chol_100_nacl_10_bridge_20": "61a5f29854f2d370abfae0788b42d8d7",
+    "chol_100_nacl_10_bridge_40": "7c60301ead94a690b5eb91de3d6beab8",
+    "chol_100_nacl_10_bridge_80": "63c700b617a6338f54a05088131e0600",
+    "chol_100_nacl_20_bridge_20": "f97c72eb2149d4e6df0cb386a17fb39b",
+    "chol_100_nacl_30_bridge_20": "e93ea341c7bd773861229e82f315853f",
+    "chol_100_nacl_40_bridge_20": "4d0775daa7ed165fa454f416c98bee55",
+    "chol_140_nacl_10_bridge_20": "be92841606f13804e2a02560c3eecf94",
+    "chol_140_nacl_20_bridge_20": "6b0f5c4253c85a73919c5021c1e655df",
+    "chol_140_nacl_30_bridge_20": "cebd443479815aa679b2df4a3a12d4b1",
+    "chol_140_nacl_40_bridge_20": "0d1e5b773e32cb708111e2531201cb28",
+}
+ADDED = "chol_140_nacl_00_bridge_20"   # d18, R4.1c only
 
 
 # ------------------------------------------------------------------ config
@@ -45,17 +74,20 @@ def test_settings_are_the_json_s():
 
 def test_targets_of_each_campaign():
     names = [t["name"] for t in load_config(r41.TARGETS_CONFIG)["targets"]]
-    a, b = r41.targets("a"), r41.targets("b")
-    assert [t["name"] for t in b] == names and len(b) == 18
-    assert [t["name"] for t in a] == [n for n in names if not n.startswith("chol_020_")]
-    assert len(a) == 16
-    # the same target has the same id in both campaigns
-    ids_b = {t["name"]: t["id"] for t in b}
-    assert all(ids_b[t["name"]] == t["id"] for t in a)
+    a, b, c = (r41.targets(k) for k in "abc")
+    # a and b: the targets, ids and files they ran with
+    assert {t["name"]: t["md5"] for t in b} == AS_RUN
+    assert all(run_r41.md5(r41.TARGET_DIR / t["file"]) == AS_RUN[t["name"]] for t in b)
     assert [t["id"] for t in b] == [f"d{i}" for i in range(18)]
-    for c in r41.CAMPAIGNS.values():
-        assert set(c["smoke_ids"]) <= {t["id"] for t in b}
-    assert ids_b["chol_020_nacl_00_bridge_20"] in r41.CAMPAIGNS["b"]["smoke_ids"]
+    assert [t["name"] for t in b] == list(AS_RUN)
+    assert a == [t for t in b if not t["name"].startswith("chol_020_")] and len(a) == 16
+    # c: all of them plus C_anchor 140 at 0 mM, last
+    assert c[:18] == b and [t["name"] for t in c] == names and len(c) == 19
+    assert (c[18]["id"], c[18]["name"]) == ("d18", ADDED)
+    for k, camp in r41.CAMPAIGNS.items():
+        assert set(camp["smoke_ids"]) <= {t["id"] for t in r41.targets(k)}
+    assert "d0" in r41.CAMPAIGNS["b"]["smoke_ids"]
+    assert r41.CAMPAIGNS["c"]["smoke_ids"] == ("d0", "d18")
 
 
 def test_a_and_b_differ_only_in_targets_and_A():
@@ -69,7 +101,80 @@ def test_a_and_b_differ_only_in_targets_and_A():
     assert (a["partition"], b["partition"]) == ("gpu-a40", "ckpt-g2")
 
 
-@pytest.mark.parametrize("campaign", ["a", "b"])
+def test_c_is_a_with_another_A_and_a_m_box():
+    a, c = r41.CAMPAIGNS["a"], r41.CAMPAIGNS["c"]
+    assert c["param_cfg"]["A"]["bounds"] == (0.85, 2.5)
+    assert c["param_cfg"]["a_m"]["bounds"] == (2.91, 6.0)
+    for k, v in a["param_cfg"].items():
+        assert c["param_cfg"][k]["init"] == v["init"]
+        assert k in ("A", "a_m") or c["param_cfg"][k] == v
+    assert list(c["param_cfg"]) == list(a["param_cfg"])
+    for k in ("partition", "job_time", "max_wait_h"):
+        assert c[k] == a[k]
+
+
+def test_stiff_check_is_the_stiffest_corner_of_c():
+    box = r41.CAMPAIGNS["c"]["param_cfg"]
+    mapped = [physics_map(t["L_bridge"], t["C_anchor"], t["C_NaCl"], **dict(zip(box, v)))
+              for v in itertools.product(*(box[k]["bounds"] for k in box))
+              for t in r41.targets("c")]
+    p = stiff_check.POINT
+    for k in ("n", "m", "U0"):
+        assert p[k] == max(q[k] for q in mapped)
+    assert p["r0"] == min(q["r0"] for q in mapped)
+    assert (p["n"], p["m"], p["U0"]) == pytest.approx((25.834, 15.501, 17.5), abs=1e-3)
+    assert p["steps"] == inspect.signature(simulation.run_simulation).parameters["steps"].default
+
+
+def test_the_softest_point_of_c_is_the_one_of_2_10():
+    box = r41.CAMPAIGNS["c"]["param_cfg"]
+    softest = min((physics_map(t["L_bridge"], t["C_anchor"], t["C_NaCl"], **dict(zip(box, v)))
+                   for v in itertools.product(*(box[k]["bounds"] for k in box))
+                   for t in r41.targets("c")),
+                  key=lambda p: core_barrier(p["U0"], p["n"], p["m"]))
+    soft = next(p for p in low_u0_config.POINTS if p["id"] == "soft_U0.17")
+    assert all(softest[k] == pytest.approx(soft[k], rel=1e-12) for k in ("U0", "r0", "n", "m"))
+
+
+def _stiff_run(folder, steps=22_500_000, T=1.0, below=0, nan_frame=None, n=5000):
+    folder.mkdir(parents=True)
+    (folder / "result.json").write_text(json.dumps({
+        "point": stiff_check.POINT, "run_kwargs": {"steps": steps},
+        "pairs": {"n_positive_samples": below},
+        "recorder": {"simulation_seconds": 1.0, "seconds": 0.1}}))
+    with gsd.hoomd.open(str(folder / "DNA_assembly_1.gsd"), "w") as t:
+        for i in range(steps // 50_000):
+            f = gsd.hoomd.Frame()
+            f.configuration.step = i
+            f.configuration.box = [100, 100, 100, 0, 0, 0]
+            f.particles.N = n
+            x = np.zeros((n, 3), dtype=np.float32)
+            if i == nan_frame:
+                x[3, 1] = np.nan
+            f.particles.position = x
+            t.append(f)
+    rows = [f"{10000 + 5000 * i}\t-5.0\t7500\t{T}\t0.005" for i in range(40)]
+    (folder / "potential_energy.csv").write_text(
+        "\n".join(["timestep\tpotential_energy\tkinetic_energy\ttemperature\tpressure"] + rows))
+    return folder
+
+
+@pytest.mark.parametrize("kw,failed", [
+    ({}, None), ({"T": 1.02}, "temperature"), ({"T": "nan"}, "log_finite"),
+    ({"below": 1}, "no_pair_below_rmin"), ({"nan_frame": 7}, "all_frames_complete"),
+    ({"n": 4999}, "all_frames_complete")])
+def test_stiff_check_judges(kw, failed, tmp_path):
+    out = stiff_check.judge(_stiff_run(tmp_path / "s", **kw))
+    assert out["passed"] is (failed is None)
+    assert failed is None or out["checks"][failed] is False
+
+
+def test_stiff_check_does_not_judge_a_short_run(tmp_path):
+    assert stiff_check.judge(_stiff_run(tmp_path / "s", steps=200_000))["passed"] is None
+    assert len(low_u0_config.POINTS) == 8                 # the low-U0 points are not replaced
+
+
+@pytest.mark.parametrize("campaign", ["a", "b", "c"])
 def test_the_whole_box_maps_inside_the_limits(campaign):
     c = r41.CAMPAIGNS[campaign]
     init = {k: v["init"] for k, v in c["param_cfg"].items()}
@@ -90,7 +195,7 @@ def test_the_whole_box_maps_inside_the_limits(campaign):
 # ------------------------------------------------------------------ startup checks
 
 @pytest.mark.parametrize("campaign,n,dispersed", [
-    ("a", 16, {"d2", "d7"}), ("b", 18, {"d0", "d2", "d7"})])
+    ("a", 16, {"d2", "d7"}), ("b", 18, {"d0", "d2", "d7"}), ("c", 19, {"d0", "d2", "d7"})])
 def test_startup_checks_pass_on_the_repo_targets(campaign, n, dispersed, tmp_path, monkeypatch):
     monkeypatch.setattr(run_r41, "box_fraction", lambda cfg, t, n=0: 1.0)   # tested above
     out = tmp_path / "out"
@@ -102,7 +207,8 @@ def test_startup_checks_pass_on_the_repo_targets(campaign, n, dispersed, tmp_pat
     assert {r["id"] for r in rep["targets"] if r["dispersed"]} == dispersed
     for r in rep["targets"]:
         assert r["dispersed"] or 0.0105 < r["q1"] < 0.0142
-        assert r["q_first"] < 0.0036                      # low q kept
+        # low q kept; C_anchor 140 at 0 mM was measured from 0.0045 only
+        assert r["q_first"] < (0.0046 if r["name"] == ADDED else 0.0036)
 
 
 def test_startup_checks_use_peak_prominence(tmp_path, monkeypatch):
@@ -167,7 +273,7 @@ def stub_forward(monkeypatch):
     monkeypatch.setattr(bo, "convert_to_SAXS_fft", fake_saxs)
 
 
-@pytest.mark.parametrize("campaign", ["a", "b"])
+@pytest.mark.parametrize("campaign", ["a", "b", "c"])
 def test_sequential_smoke(campaign, tmp_path, stub_forward, fake_botorch):  # noqa: F811
     out = tmp_path / "out"
     run_r41.main(["--campaign", campaign, "--out", str(out), "--smoke", "--sequential",
@@ -185,7 +291,7 @@ def test_sequential_smoke(campaign, tmp_path, stub_forward, fake_botorch):  # no
             assert diag["q_range"] == [0.0, 0.1]
 
 
-@pytest.mark.parametrize("campaign", ["a", "b"])
+@pytest.mark.parametrize("campaign", ["a", "b", "c"])
 def test_parallel_job_specs_carry_the_settings(campaign, tmp_path, stub_forward,
                                                fake_botorch, monkeypatch):  # noqa: F811
     import parallel

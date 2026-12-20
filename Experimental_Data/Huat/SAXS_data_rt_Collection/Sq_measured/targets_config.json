@@ -27,12 +27,12 @@
     {"name": "chol_140_nacl_10_bridge_20", "file": "chol_140_nacl_10_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 10.0},
     {"name": "chol_140_nacl_20_bridge_20", "file": "chol_140_nacl_20_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 20.0},
     {"name": "chol_140_nacl_30_bridge_20", "file": "chol_140_nacl_30_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 30.0},
-    {"name": "chol_140_nacl_40_bridge_20", "file": "chol_140_nacl_40_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 40.0}
+    {"name": "chol_140_nacl_40_bridge_20", "file": "chol_140_nacl_40_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 40.0},
+    {"name": "chol_140_nacl_00_bridge_20", "file": "chol_140_nacl_00_bridge_20_sq.npy", "L_bridge": 20.0, "C_anchor": 140.0, "C_NaCl": 0.0}
   ],
   "excluded": {
-    "chol_140_nacl_00_bridge_20": "flagged in task 2.2 (1800 mm only, sigma/I about 37 % at q 0.05)",
-    "chol_020_nacl_20_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026",
-    "chol_020_nacl_30_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026",
-    "chol_020_nacl_40_bridge_20": "author 2026-12-01: low-q rise, feature near q 0.026"
+    "chol_020_nacl_20_bridge_20": "author 2026-12-19: aggregates without the bridge too, at a spacing not set by it; the mapping describes bridge-mediated attraction at a spacing given by the bridge",
+    "chol_020_nacl_30_bridge_20": "author 2026-12-19: aggregates without the bridge too, at a spacing not set by it; the mapping describes bridge-mediated attraction at a spacing given by the bridge",
+    "chol_020_nacl_40_bridge_20": "author 2026-12-19: aggregates without the bridge too, at a spacing not set by it; the mapping describes bridge-mediated attraction at a spacing given by the bridge"
   }
 }

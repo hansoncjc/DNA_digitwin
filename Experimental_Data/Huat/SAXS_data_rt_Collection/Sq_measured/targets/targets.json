@@ -1,7 +1,7 @@
 {
   "made_by": "measured_scattering_processing.py",
   "config": "targets_config.json",
-  "config_md5": "e511d69904863b705f02cd47d5ae89b5",
+  "config_md5": "3fdf3b26477e18c4325cbcd79ce95fc2",
   "kept": "every q (no lower bound)",
   "dropped": "rows with non-finite q or S; points with S <= 0",
   "targets": [
@@ -220,6 +220,18 @@
       "n_nonpositive_dropped": 53,
       "source_md5": "e68635d23b5d6aefebab412780d1f0cd",
       "md5": "0d1e5b773e32cb708111e2531201cb28"
+    },
+    {
+      "name": "chol_140_nacl_00_bridge_20",
+      "file": "chol_140_nacl_00_bridge_20_sq.npy",
+      "L_bridge": 20.0,
+      "C_anchor": 140.0,
+      "C_NaCl": 0.0,
+      "q_first": 0.0044989999999999995,
+      "n_points": 387,
+      "n_nonpositive_dropped": 103,
+      "source_md5": "6ad5f9f675c0fd708b6c19357a97d702",
+      "md5": "6187833a3a0abe4a639ad1102083cf13"
     }
   ]
 }

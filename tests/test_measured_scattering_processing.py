@@ -1,7 +1,8 @@
 """Measured S(q) -> BO targets (measured_scattering_processing.py) and the
 Huat settings (Sq_measured/targets_config.json), TIMELINE 2.1, revised in 2.6
-(DOPC P(q), every q kept, first peak by peak_prominence): the processing
-steps, the classification of the 18 targets, the flat-curve test, and the
+(DOPC P(q), every q kept, first peak by peak_prominence) and 2.11 (C_anchor 140
+at 0 mM added): the processing
+steps, the classification of the 19 targets, the flat-curve test, and the
 committed target files."""
 import json
 import re
@@ -48,8 +49,9 @@ def _prominences(arr):
     return arr[m, 0][idx], props["prominences"]
 
 
-# The test data without salt; used only to state what is expected of them.
-NO_SALT = {t["name"] for t in CFG["targets"] if t["C_NaCl"] == 0}
+# The dispersed samples (TIMELINE 2.8: C_anchor 20, 60, 100 without salt; 140 has
+# structure); used only to state what is expected of them.
+DISPERSED = {f"chol_{c}_nacl_00_bridge_20" for c in ("020", "060", "100")}
 
 
 def _loss(tgt, s, **kw):
@@ -83,7 +85,7 @@ def test_target_list_covers_the_bridged_curves():
     """Every S(q) file is either a target or excluded; the conditions written
     in the JSON are those of the file name."""
     names = [t["name"] for t in CFG["targets"]]
-    assert len(names) == 18 and len(CFG["excluded"]) == 4 and len(NO_SALT) == 3
+    assert len(names) == 19 and len(CFG["excluded"]) == 3 and DISPERSED <= set(names)
     on_disk = {p.name[:-len("_sq.npy")] for p in SQ_DIR.glob("*_sq.npy")}
     assert set(names) | set(CFG["excluded"]) == on_disk
     for t in CFG["targets"]:
@@ -122,23 +124,23 @@ def test_process_target_synthetic():
 
 
 def test_processed_targets_keep_low_q(targets):
-    """The targets start at the first measured q (0.0026-0.0035), low-q rise
-    included."""
+    """The targets start at the first measured q (0.0026-0.0035; 0.0045 for
+    C_anchor 140 at 0 mM, measured at one distance), low-q rise included."""
     for name, (arr, _) in targets.items():
         raw = np.load(SQ_DIR / f"{name}_sq.npy")
-        assert arr[0, 0] == raw[0, 0] and 0.0025 < arr[0, 0] < 0.0036, name
+        assert arr[0, 0] == raw[0, 0] and 0.0025 < arr[0, 0] < 0.0046, name
         assert (arr[:, 1] > 0).all() and arr.shape[1] == 3, name
 
 
 def test_classification(targets):
-    """15 aggregated targets have their first peak at q 0.0105-0.0141 with
+    """16 aggregated targets have their first peak at q 0.0105-0.0141 with
     prominence >= 0.58, also the three where the second group is taller
-    (C20/10, C60/30, C60/40); the three 0 mM targets have no local maximum
+    (C20/10, C60/30, C60/40); the three dispersed targets have no local maximum
     with prominence above 0.22 and are dispersed. 0.45 lies between."""
     for name, (arr, _) in targets.items():
         pk = _first_peak(arr)
         q, prom = _prominences(arr)
-        if name in NO_SALT:
+        if name in DISPERSED:
             assert pk.dispersed and np.isnan(pk.q1), name
             assert prom.max() < 0.22, name
         else:
@@ -147,7 +149,7 @@ def test_classification(targets):
             chosen = np.flatnonzero(prom >= PARAMS["peak_prominence"])[0]
             assert abs(q[chosen] - pk.q1) < 5e-4, name
             assert prom[chosen] > 0.58, name
-            assert prom[:chosen].max(initial=0.0) < 0.05, name
+            assert prom[:chosen].max(initial=0.0) < 0.15, name   # 0.137 in the noisy C140/0
 
 
 def test_taller_second_group_does_not_win(targets):
@@ -168,11 +170,11 @@ def test_taller_second_group_does_not_win(targets):
 def test_flat_curve_loses_on_aggregated_targets(targets):
     """A flat S = 1 must score worse than the target with its log contrast
     doubled or tripled (right spacing, peaks too tall) on every aggregated
-    target. On the 0 mM targets nothing has a peak, so flat pays no penalty."""
+    target. On the dispersed targets nothing has a peak, so flat pays no penalty."""
     for name, (arr, _) in targets.items():
         s = arr[:, 1]
         flat = _loss(arr, np.ones_like(s))
-        if name in NO_SALT:
+        if name in DISPERSED:
             assert flat < 0.2, name
             continue
         for k in (2, 3):

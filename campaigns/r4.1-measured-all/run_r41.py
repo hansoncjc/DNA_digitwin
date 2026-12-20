@@ -1,6 +1,6 @@
 """
 R4.1 driver: BO over the physics-based mapping coefficients against the
-measured targets of TIMELINE 2.6, one GPU job per target per evaluation.
+measured targets of TIMELINE 2.6 and 2.11, one GPU job per target per evaluation.
 
     python run_r41.py --campaign a --out OUT_ROOT --check-only   # startup checks, no BO
     python run_r41.py --campaign a --out OUT_ROOT [--max-evals N]
@@ -18,7 +18,7 @@ The results go to OUT_ROOT/r41_startup_checks.json.
 
 Resumes from OUT_ROOT/bo_trajectory.csv when it exists (run_bo_resumable):
 resubmit the same command. One master per OUT_ROOT: nothing stops a second
-one (TIMELINE 1.2), so a and b need their own OUT_ROOT.
+one (TIMELINE 1.2), so every campaign needs its own OUT_ROOT.
 
 Cluster settings come from the command line or the environment (defaults:
 the campaign's partition and the klone paths); see run_r41.sbatch.

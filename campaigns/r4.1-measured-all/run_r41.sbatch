@@ -1,6 +1,6 @@
 #!/bin/bash
 # R4.1 master (CPU): submits one GPU job per measured target per evaluation.
-# R41_CAMPAIGN=a (R4.1a, gpu-a40) or b (R4.1b, ckpt-g2); the GPU partition is
+# R41_CAMPAIGN=a (R4.1a, gpu-a40), b (R4.1b, ckpt-g2) or c (R4.1c, gpu-a40); the GPU partition is
 # the campaign's unless R41_GPU_PARTITION is set. Run it from a checkout pinned
 # at the commit it was started with (R41_REPO), so pulls into the working clone
 # do not change the code of later GPU jobs; the targets are read from that
@@ -21,7 +21,7 @@
 #SBATCH -e r41_master_%j.out
 
 set -eo pipefail
-: "${R41_CAMPAIGN:?set R41_CAMPAIGN=a or b}"
+: "${R41_CAMPAIGN:?set R41_CAMPAIGN=a, b or c}"
 REPO=${R41_REPO:-/gscratch/zeelab/hanson/codes/DNA_lipid_silica/DNA_digitwin_r41}
 export R41_VENV=/gscratch/zeelab/hanson/codes/HOOMD-start/hoomd-venv/bin/activate
 export MC_DFM_ROOT=${MC_DFM_ROOT:-/gscratch/zeelab/hanson/codes/DNA_lipid_silica/MC-DFM}
